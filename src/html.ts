@@ -23,9 +23,9 @@ const FONTS = `
 const ORNAMENT = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='14'%3E%3Cg fill='none' stroke='%23b8955a'%3E%3Cpath d='M0 7h54M78 7h54'/%3E%3Cpath d='M66 1.5l5.5 5.5-5.5 5.5-5.5-5.5z'/%3E%3C/g%3E%3Ccircle cx='66' cy='7' r='1.6' fill='%23b8955a'/%3E%3C/svg%3E")`;
 
 // Design tokens (shared with the admin) and the guest-facing styles: an ivory invitation card,
-// ink and champagne gold, a classic serif. Light and dark follow the phone's setting.
+// ink and champagne gold, a classic serif. Always light: color-scheme pins every light-dark() to its light value.
 const CSS = `${FONTS}
-:root{color-scheme:light dark;
+:root{color-scheme:light;
 --bg:light-dark(#fdfcf9,#0e0d0b);--card:light-dark(#ffffff,#161512);--field:light-dark(#fdfcf9,#100f0d);
 --ink:light-dark(#14120f,#f4efe6);--muted:light-dark(#6f6a62,#a9a397);--line:light-dark(#e9e3d8,#2b2822);
 --gold:light-dark(#b8955a,#c9ad7a);--accent:light-dark(#86663a,#d2b77f);--tint:light-dark(#f8f3ea,#221e17);--tint-ink:light-dark(#6e5228,#e3cfa3);
