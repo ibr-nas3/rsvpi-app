@@ -1,11 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Guest Worker: Personal Link pages. Never serves /admin.
   "name": "rsvpi",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  // Temporary: placeholder Worker only. Turn off once a custom domain + Cloudflare Access exist (docs/v1-scope.md).
+  // Temporary: guests use workers.dev until a custom domain exists (docs/v1-scope.md).
   "workers_dev": true,
   "observability": { "enabled": true },
+  // Self-hosted fonts (public/fonts), served before the Worker runs.
+  "assets": { "directory": "./public" },
   "d1_databases": [
     {
       "binding": "DB",
@@ -13,5 +16,36 @@
       "database_id": "9ebc070b-8297-469a-b683-8f92a3d75e40",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // Host-uploaded images (Design card/photo/monogram), private, served through /media/<random key>.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "rsvpi-media" }],
+  // Headcount Lock (src/lock.ts), every 15 minutes. Only the guest Worker runs it.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "env": {
+    // Admin Worker: same code and database, deployed as `rsvpi-admin` with `--env admin`.
+    // Its whole workers.dev hostname sits behind Cloudflare Access, and the app re-verifies Access's JWT.
+    // ACCESS_TEAM_DOMAIN and ACCESS_AUD come from the Access application.
+    "admin": {
+      "name": "rsvpi-admin",
+      "workers_dev": true,
+      "preview_urls": false,
+      "triggers": { "crons": [] },
+      "assets": { "directory": "./public" },
+      "vars": {
+        "ROLE": "admin",
+        "GUEST_BASE_URL": "https://rsvpi.rsvpi-app.workers.dev",
+        "ACCESS_TEAM_DOMAIN": "https://rsvpi-app.cloudflareaccess.com",
+        "ACCESS_AUD": "0db2078ead96e806a79caef7bb4e56c31b548e8d70c49c0f4742e2661239c569"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "rsvpi",
+          "database_id": "9ebc070b-8297-469a-b683-8f92a3d75e40",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "rsvpi-media" }]
+    }
+  }
 }

@@ -21,7 +21,7 @@ A revocable read-only link that shows one Host Group's Invitations and RSVPs to 
 _Avoid_: Viewer access, Guest admin
 
 **Reserve List**:
-Contacts the hosts would invite if Seats free up, visible only to hosts. Guests never see it or join it themselves.
+Contacts the hosts would invite to an Event if Seats free up, each with the Seats they'd get, visible only to hosts. Guests never see it or join it themselves. A Contact invited from it after the Headcount Lock gets a short reply window of their own.
 _Avoid_: Waitlist, B-list
 
 ## Events
@@ -37,6 +37,32 @@ _Avoid_: Sub-event, Session, Hall
 **Event Update**:
 A host-posted change to an Event or Occasion, either notify-only or asking Contacts to re-confirm their RSVP.
 _Avoid_: Announcement, Change notice
+
+## Invitation design
+
+**Design**:
+How a Wedding's guest pages look and read: one Theme plus its Wording. Every Contact of the Wedding sees the same Design; only their name and Invitations differ.
+_Avoid_: Skin, Layout
+
+**Theme**:
+The visual half of a Design: a palette, a font pair with Latin and Arabic faces, an ornament, and an optional monogram or image chosen from a small tested set.
+_Avoid_: Style, Look
+
+**Template**:
+A ready-made Theme with a name, such as Emerald Arch, that a host picks as a starting point. Choosing a Template replaces the Theme's palette, font pair and ornament; the Wording, monogram and image stay.
+_Avoid_: Preset, Skin
+
+**Wording**:
+The written half of a Design, per language: the opening (such as Bismillah), the line naming who invites, the greeting, and an optional verse or du'a. Hosts start from presets and edit them.
+_Avoid_: Copy, Text, Message
+
+**Invite Card**:
+An image drawn from the Design that stands for the whole Wedding, shown as the link preview under every invitation message and downloadable to share. It never names a Contact.
+_Avoid_: E-card, Banner, Thumbnail
+
+**Printed Invitation**:
+A paper card for one Contact, drawn from the Design, carrying a QR code of their Personal Link. The paper alternative to sending the link by WhatsApp.
+_Avoid_: Paper invite, Printable, Hard copy
 
 ## Invitations and replies
 

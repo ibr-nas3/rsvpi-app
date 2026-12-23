@@ -1,6 +1,6 @@
 # Data model (D1)
 
-The schema is [`migrations/0001_init.sql`](../migrations/0001_init.sql). Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
+The schema is [`migrations/0001_init.sql`](../migrations/0001_init.sql), plus [`0002`](../migrations/0002_wedding_invite_settings.sql), which adds `wedding.invite_message_i18n` (tap-to-send text, with `{name}` and `{link}`) and `wedding.default_country_code`. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ```mermaid
 erDiagram
@@ -46,7 +46,7 @@ D1 enforces foreign keys by default. Local `sqlite3` needs `PRAGMA foreign_keys 
 | Check-in Code (the QR) | `invitation.checkin_code` | plaintext, unique | Scanned at the door. It is **not** the Personal Link token, so a screenshot of a QR can't open or edit the RSVP. |
 | Share Link / Door Link | `token_hash` | SHA-256 | Shown once when created, never needed again, so a database leak doesn't hand out working links. |
 
-**The purge is one statement.** Every table holding guests' data (`invitation`, `seat`, `checkin`, `reserve_entry`, `message_log`) hangs off `contact` with `ON DELETE CASCADE`. The purge job writes `event_stats` first, then runs `DELETE FROM contact WHERE wedding_id = ?`, then deletes the Wedding's `share_link` and `door_link` rows. Events, Occasions, host text and anonymous counts remain.
+**The purge is one statement.** Every table holding guests' data (`invitation`, `seat`, `checkin`, `reserve_entry`, `message_log`) hangs off `contact` with `ON DELETE CASCADE`. The purge job (`src/purge.ts`, on the 15-minute Cron Trigger) writes `event_stats` first, including Seats offered and Seats Released at the Headcount Lock, then runs `DELETE FROM contact WHERE wedding_id = ?`, then deletes the Wedding's `share_link` and `door_link` rows, sets `purged_at` (which closes the admin) and deletes the Wedding's uploaded images from R2. Events, Occasions, host text and anonymous counts remain.
 
 **Host-written text is JSON per language.** Columns like `name_i18n` hold `{"en": {"text", "status", "source"}, "ar": {...}}`. Draft vs published and host vs suggested translation sit next to the text. Guests only see `published`. A separate translations table would mean polymorphic keys and joins for about 30 short strings per Wedding.
 
@@ -82,7 +82,7 @@ Reminders are made idempotent by a partial unique index on `message_log (contact
 - A Door Link only works on its Event's local day (`event.starts_at` in `wedding.timezone`).
 - A Host Group on an Invitation belongs to the same Wedding. This is a single-column foreign key, because a composite one with `ON DELETE SET NULL` would also try to null `wedding_id`.
 - Asking for re-confirmation sets `invitation.needs_reconfirm` on the affected Invitations when the `event_update` row is written.
-- Keeping `wedding.purge_after` equal to the last Event's end plus 30 days.
+- The purge date: the last Event's end (or start) plus 30 days, computed when needed (`src/purge.ts`); `wedding.purge_after` records it when the purge runs.
 - Setting `updated_at` on writes (no triggers).
 
 ## Verified
@@ -93,3 +93,7 @@ On 2026-12-23 the migration was loaded into SQLite 3.54 and the following were e
 - partial Check-in, including an over-admission attempt correctly refused and a logged Door Exception
 - the purge, which keeps Events and `event_stats`
 - 13 invalid inserts, all rejected by constraints
+
+## Uploaded images (R2)
+
+A Design's image lives in the R2 bucket `rsvpi-media` (binding `MEDIA`) under `w/<wedding id>/<32 random chars>.<jpg|png|webp>`, and `wedding.design` holds its key. Keys are random, so they can't be guessed, and `/media/<key>` serves them on both Workers with `cache-control: private`. Uploads are JPEG, PNG or WebP up to 2 MB, typed from their bytes, never SVG. Replacing or removing an image deletes the old object. **Purging a Wedding must also delete everything under its `w/<wedding id>/` prefix.**

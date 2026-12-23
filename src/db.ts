@@ -11,6 +11,10 @@ export type WeddingRow = {
   gift_enabled: number;
   gift_text_i18n: string | null;
   gift_url: string | null;
+  /** JSON Design (src/design.ts); null means the default Theme and no extra Wording. */
+  design: string | null;
+  /** When the Wedding's last Event ends (or starts): its guests' data is deleted 30 days later (src/purge.ts). */
+  last_event_end: number | null;
 };
 
 export type ContactRow = { id: string; wedding_id: string; display_name: string; preferred_lang: string };
@@ -51,12 +55,16 @@ export async function loadPersonal(db: D1Database, token: string): Promise<Perso
     .prepare("SELECT id, wedding_id, display_name, preferred_lang FROM contact WHERE personal_token = ?")
     .bind(token)
     .first<ContactRow>();
-  if (!contact) return null;
+  return contact ? loadForContact(db, contact) : null;
+}
 
+/** Everything the RSVP form needs for one Contact. */
+export async function loadForContact(db: D1Database, contact: ContactRow): Promise<PersonalData | null> {
   const [wedding, invitations, seats, updates] = await db.batch([
     db
       .prepare(
-        `SELECT id, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url
+        `SELECT id, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, design,
+                (SELECT max(coalesce(e.ends_at, e.starts_at)) FROM event e WHERE e.wedding_id = wedding.id) AS last_event_end
            FROM wedding WHERE id = ? AND purged_at IS NULL`,
       )
       .bind(contact.wedding_id),
@@ -65,7 +73,9 @@ export async function loadPersonal(db: D1Database, token: string): Promise<Perso
       .prepare(
         `SELECT i.id, i.status, i.needs_reconfirm, i.message_to_couple,
                 e.id AS event_id, e.occasion_id, e.name_i18n, e.details_i18n, e.starts_at, e.ends_at,
-                e.headcount_lock_at, e.locked_at,
+                -- A Reserve List Invitation sent after the lock has its own deadline (reply_by).
+                coalesce(i.reply_by, e.headcount_lock_at) AS headcount_lock_at,
+                CASE WHEN i.reply_by IS NULL THEN e.locked_at END AS locked_at,
                 coalesce(e.venue_name, o.venue_name)           AS venue_name,
                 coalesce(e.venue_address, o.venue_address)     AS venue_address,
                 coalesce(e.maps_url, o.maps_url)               AS maps_url,
@@ -110,13 +120,19 @@ export async function loadPersonal(db: D1Database, token: string): Promise<Perso
   };
 }
 
-// Every write re-checks the Headcount Lock in SQL, so a reply racing the lock can't slip through.
-const OPEN = `EXISTS (SELECT 1 FROM invitation i2 JOIN event e ON e.id = i2.event_id
-                       WHERE i2.id = ?inv AND i2.contact_id = ?contact
-                         AND e.locked_at IS NULL AND e.headcount_lock_at > unixepoch())`;
+// A Contact's write re-checks the Headcount Lock in SQL, so a reply racing the lock can't slip through.
+// A host's write (on the Contact's behalf) only checks that the Invitation belongs to the Contact.
+function guard(inv: string, contact: string, via: "link" | "host"): string {
+  const lock =
+    via === "link"
+      ? "AND coalesce(i2.reply_by, e.headcount_lock_at) > unixepoch() AND (e.locked_at IS NULL OR i2.reply_by IS NOT NULL)"
+      : "";
+  return `EXISTS (SELECT 1 FROM invitation i2 JOIN event e ON e.id = i2.event_id
+                   WHERE i2.id = ${inv} AND i2.contact_id = ${contact} ${lock})`;
+}
 
 /** Apply a Plan atomically (D1 runs a batch as one transaction). */
-export async function savePlan(db: D1Database, contactId: string, plan: Plan): Promise<void> {
+export async function savePlan(db: D1Database, contactId: string, plan: Plan, via: "link" | "host" = "link"): Promise<void> {
   const stmts: D1PreparedStatement[] = [];
   for (const s of plan.seats) {
     stmts.push(
@@ -124,7 +140,7 @@ export async function savePlan(db: D1Database, contactId: string, plan: Plan): P
         .prepare(
           `UPDATE seat SET status = ?1, released_reason = ?2, attendee_name = ?3, is_lap_infant = ?4,
                            dietary_flags = ?5, dietary_note = ?6, dietary_consent_at = ?7, updated_at = unixepoch()
-            WHERE id = ?8 AND invitation_id = ?9 AND ${OPEN.replace("?inv", "?9").replace("?contact", "?10")}`,
+            WHERE id = ?8 AND invitation_id = ?9 AND ${guard("?9", "?10", via)}`,
         )
         .bind(
           s.status,
@@ -144,11 +160,11 @@ export async function savePlan(db: D1Database, contactId: string, plan: Plan): P
     stmts.push(
       db
         .prepare(
-          `UPDATE invitation SET status = ?1, message_to_couple = ?2, responded_at = ?3, responded_via = 'link',
+          `UPDATE invitation SET status = ?1, message_to_couple = ?2, responded_at = ?3, responded_via = ?6,
                                  needs_reconfirm = 0, updated_at = unixepoch()
-            WHERE id = ?4 AND contact_id = ?5 AND ${OPEN.replace("?inv", "?4").replace("?contact", "?5")}`,
+            WHERE id = ?4 AND contact_id = ?5 AND ${guard("?4", "?5", via)}`,
         )
-        .bind(i.status, i.message, i.respondedAt, i.invitationId, contactId),
+        .bind(i.status, i.message, i.respondedAt, i.invitationId, contactId, via),
     );
   }
   if (stmts.length) await db.batch(stmts);

@@ -41,11 +41,24 @@ npm run import -- --wedding my-wedding.json --guests guests.csv --dry-run  # pri
 
 It writes `out/links-<wedding>-<local|remote>.csv` with each Contact's Personal Link and a tap-to-send WhatsApp link in their language. `out/` is gitignored because Personal Links are secrets. Re-running is safe: it updates names, languages, notes and Host Groups and adds new guests and Invitations, but it never deletes anyone, never changes a Personal Link, and only sets Seat counts on Invitations that are new.
 
+### Admin
+
+The admin (`/admin`: overview, guest list, replying on a guest's behalf, Seats, adding guests, caterer export) is a second Worker, `rsvpi-admin`, from the same code with `ROLE=admin` ([ADR 0003](./docs/adr/0003-admin-is-a-separate-worker-behind-access.md)). Admins are emails in the `wedding_admin` table, and Cloudflare Access signs them in.
+
+To run it locally, copy `.dev.vars.example` to `.dev.vars` and set your email. Add that email to `wedding_admin`, then start both Workers:
+
+```sh
+npx wrangler d1 execute rsvpi --local --command "INSERT INTO wedding_admin (wedding_id, email) VALUES ('w_placeholder', 'you@example.com')"
+npm run dev            # guests, http://localhost:8787
+npm run dev:admin      # admin, http://localhost:8788/admin (in a second terminal)
+```
+
 **Deploying** (uses Infisical, `prod` by default; set `INFISICAL_ENV` to change):
 
 ```sh
 npm run db:migrate:remote   # apply migrations to the remote D1
-npm run deploy              # deploy the Worker
+npm run deploy              # deploy the guest Worker
+npm run deploy:admin        # deploy the admin Worker (needs ACCESS_TEAM_DOMAIN and ACCESS_AUD in wrangler.jsonc)
 scripts/wrangler.sh <args>  # any other wrangler command with credentials
 ```
 

@@ -28,3 +28,7 @@ Thumbs.db
 
 # Generated Personal Links (secrets)
 out/
+
+# Local-only Worker vars (e.g. ACCESS_DEV_EMAIL)
+.dev.vars*
+!.dev.vars.example

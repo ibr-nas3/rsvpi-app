@@ -1,6 +1,9 @@
 // Pure functions behind scripts/import-guests.ts: parse a Wedding config + guest CSV and build idempotent SQL.
 
-import { randomBytes } from "node:crypto";
+import { token, uuidv7 } from "../../src/ids.ts";
+import { normalizePhone } from "../../src/phone.ts";
+
+export { normalizePhone, token, uuidv7 };
 
 export type Texts = Record<string, string>; // language → text
 
@@ -88,20 +91,6 @@ export function parseCsv(input: string): string[][] {
     rows.push(row);
   }
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
-}
-
-/** "+962 79 123 4567", "00962…" or (with a default country code) "0791234567" → "+962791234567". */
-export function normalizePhone(raw: string, defaultCountryCode?: string): string | null {
-  const s = raw.trim();
-  if (!s) return null;
-  let digits = s.replace(/[\s\-().]/g, "");
-  if (digits.startsWith("00")) digits = "+" + digits.slice(2);
-  if (!digits.startsWith("+")) {
-    if (!defaultCountryCode) throw new Error(`phone "${raw}" has no country code and no default_country_code is set`);
-    digits = defaultCountryCode + digits.replace(/^0/, "");
-  }
-  if (!/^\+[1-9]\d{6,14}$/.test(digits)) throw new Error(`phone "${raw}" isn't a valid international number`);
-  return digits;
 }
 
 /** "2/1" → 2 adults, 1 child; "2" → 2 adults; "" → not invited. */
@@ -195,21 +184,6 @@ export function zonedToUnix(local: string, tz: string): number {
   return Math.floor(t / 1000);
 }
 
-export function uuidv7(now = Date.now()): string {
-  const b = randomBytes(16);
-  let ts = BigInt(now);
-  for (let i = 5; i >= 0; i--) {
-    b[i] = Number(ts & 0xffn);
-    ts >>= 8n;
-  }
-  b[6] = (b[6] & 0x0f) | 0x70;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  const h = b.toString("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
-export const token = (bytes = 24) => randomBytes(bytes).toString("base64url");
-
 // ---------------------------------------------------------------------------
 // SQL
 // ---------------------------------------------------------------------------
@@ -256,11 +230,12 @@ export function buildImportSql(c: WeddingConfig, guests: GuestRow[]): string {
   const tz = w.timezone;
   const s: string[] = [];
 
-  s.push(`INSERT INTO wedding (id, name, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url)
-VALUES (${W}, ${q(w.name)}, ${q(tz)}, ${q(w.default_lang)}, ${q(JSON.stringify(w.languages))}, ${q(i18n(w.greeting))}, ${w.gift ? 1 : 0}, ${q(i18n(w.gift?.text))}, ${q(w.gift?.url)})
+  s.push(`INSERT INTO wedding (id, name, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, invite_message_i18n, default_country_code)
+VALUES (${W}, ${q(w.name)}, ${q(tz)}, ${q(w.default_lang)}, ${q(JSON.stringify(w.languages))}, ${q(i18n(w.greeting))}, ${w.gift ? 1 : 0}, ${q(i18n(w.gift?.text))}, ${q(w.gift?.url)}, ${q(i18n(w.invite_message))}, ${q(w.default_country_code)})
 ON CONFLICT (id) DO UPDATE SET name = excluded.name, timezone = excluded.timezone, default_lang = excluded.default_lang,
   languages = excluded.languages, greeting_i18n = excluded.greeting_i18n, gift_enabled = excluded.gift_enabled,
-  gift_text_i18n = excluded.gift_text_i18n, gift_url = excluded.gift_url;`);
+  gift_text_i18n = excluded.gift_text_i18n, gift_url = excluded.gift_url, invite_message_i18n = excluded.invite_message_i18n,
+  default_country_code = excluded.default_country_code;`);
 
   for (const name of c.host_groups) {
     s.push(`INSERT INTO host_group (id, wedding_id, name) VALUES (${q(uuidv7())}, ${W}, ${q(name)}) ON CONFLICT (wedding_id, name) DO NOTHING;`);

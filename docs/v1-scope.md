@@ -37,16 +37,25 @@ Photo sharing · registry or in-app checkout · public landing page · seating c
 
 If time runs short, the bot is the first thing to slip; tap-to-send already covers what it does.
 
+## Later: self-serve for other couples
+
+Reconfirmed 2026-12-23: v1 serves our own Wedding only. Other couples setting up their own Weddings comes after it. The model is already multi-Wedding (each Wedding owns its data, and the admin is scoped by `wedding_admin`). What's missing:
+
+- **Login anyone can sign up for** (email link or passkey). This replaces Cloudflare Access, which is a fixed list of up to 50 people.
+- **Setup screens** for a Wedding, its Occasions and Events (today a JSON file and the import command), and guest-list CSV upload in the browser.
+- **Legal and abuse:** data-processing terms for couples, since we'd hold other couples' guest data, and protection against signups that spam people over WhatsApp. Guests already have a privacy page (`/privacy`) in every guest language.
+- **Payments,** if we charge: proposal in [pricing.md](pricing.md) (one-off per Wedding, priced by households, GBP/EUR/USD).
+
 ## Access
 
 | Address | Who | Protected by |
 |---|---|---|
-| `/admin/*` | Hosts (couple) | Cloudflare Access with an email code; the app also checks Access's signed token itself |
+| `/admin/*` on the admin Worker (`rsvpi-admin`, its own hostname) | Hosts (couple) | Cloudflare Access with an email code on that whole hostname; the app also checks Access's signed token and the `wedding_admin` list ([ADR 0003](./adr/0003-admin-is-a-separate-worker-behind-access.md)) |
 | `/s/<token>` (Share Link) | The other family, read-only for one Host Group | Secret revocable link |
 | `/door/<token>` (Door Link) | Door staff, for one Event | Secret revocable link, valid on that Event's day only |
 | `/i/<token>` (Personal Link) | Guests | Secret link per Contact |
 
-The app is served from our own domain, and the `workers.dev` address is turned off so nothing can reach the admin without going through Access. Access is a v1-only choice: it doesn't support public signup, so login gets rebuilt when other couples are onboarded.
+Until there's a custom domain, guests use `rsvpi.rsvpi-app.workers.dev` and the admin uses its own Worker at `rsvpi-admin.rsvpi-app.workers.dev`, with Access on that whole hostname (Access protects whole `workers.dev` hostnames, not paths). With a domain, the admin Worker moves to `<domain>/admin*`. Access is a v1-only choice: it doesn't support public signup, so login gets rebuilt when other couples are onboarded.
 
 ## Stack
 
