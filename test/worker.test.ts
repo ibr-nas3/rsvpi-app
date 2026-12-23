@@ -1,0 +1,56 @@
+// Routing tests through the Worker's real fetch handler. The env has no DB, so any route that
+// touched the database would throw: the home and not-found pages must never look anything up.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+type Worker = { fetch(request: Request, env: unknown): Promise<Response> };
+// Imported by path so the Node typecheck doesn't pull in Cloudflare-only types.
+const workerPath: string = "../src/index.ts";
+const { default: worker } = (await import(workerPath)) as { default: Worker };
+
+const get = (path: string, headers: Record<string, string> = {}) =>
+  worker.fetch(new Request(`https://rsvpi.example${path}`, { headers }), {});
+
+describe("site root", () => {
+  it("shows a welcome page instead of a bare 'Not found'", async () => {
+    const res = await get("/");
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type") ?? "", /^text\/html/);
+    const body = await res.text();
+    assert.match(body, /invited guests/);
+    assert.match(body, /personal link/);
+  });
+
+  it("reveals nothing about the wedding and is kept out of caches and search engines", async () => {
+    const res = await get("/");
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.equal(res.headers.get("x-robots-tag"), "noindex, nofollow");
+    const body = await res.text();
+    for (const leak of ["Walimah", "walimah", "Nikah", "Amman", "Hall"]) assert.ok(!body.includes(leak), `leaks "${leak}"`);
+  });
+
+  it("speaks the visitor's language from Accept-Language, with ?lang= winning", async () => {
+    const ar = await (await get("/", { "accept-language": "ar-JO,ar;q=0.9,en;q=0.8" })).text();
+    assert.match(ar, /<html lang="ar" dir="rtl">/);
+    const en = await (await get("/?lang=en", { "accept-language": "ar" })).text();
+    assert.match(en, /<html lang="en" dir="ltr">/);
+    const fallback = await (await get("/", { "accept-language": "fr-FR" })).text();
+    assert.match(fallback, /<html lang="en"/);
+  });
+
+  it("only accepts GET and HEAD", async () => {
+    const res = await worker.fetch(new Request("https://rsvpi.example/", { method: "POST" }), {});
+    assert.equal(res.status, 405);
+  });
+});
+
+describe("unknown pages", () => {
+  for (const path of ["/nope", "/favicon.ico", "/i/short", "/admin"]) {
+    it(`${path} gets a friendly 404 page, not plain text`, async () => {
+      const res = await get(path);
+      assert.equal(res.status, 404);
+      assert.match(res.headers.get("content-type") ?? "", /^text\/html/);
+      assert.match(await res.text(), /personal link/);
+    });
+  }
+});

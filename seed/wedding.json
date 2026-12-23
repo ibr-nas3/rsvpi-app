@@ -1,0 +1,78 @@
+{
+  "wedding": {
+    "id": "w_placeholder",
+    "name": "Placeholder wedding (sample data)",
+    "timezone": "Asia/Amman",
+    "default_lang": "en",
+    "languages": ["en", "ar"],
+    "default_country_code": "+962",
+    "greeting": {
+      "en": "With gratitude to Allah, we'd be honoured to have you with us as we celebrate our nikah and walimah.",
+      "ar": "بحمد الله وتوفيقه، يسعدنا ويشرفنا حضوركم لمشاركتنا فرحة عقد القران والوليمة."
+    },
+    "gift": {
+      "url": "https://example.com/gift",
+      "text": {
+        "en": "Your presence and du'a are the greatest gift. If you'd also like to send something, you can do so here.",
+        "ar": "حضوركم ودعاؤكم أجمل هدية. ولمن أحب الإهداء، يمكنه ذلك عبر الرابط."
+      }
+    },
+    "invite_message": {
+      "en": "Assalamu alaikum {name}! We'd be honoured to have you at our nikah and walimah. Please reply here: {link}",
+      "ar": "السلام عليكم {name}! يسعدنا ويشرفنا حضوركم عقد القران والوليمة. نرجو الرد عبر الرابط: {link}"
+    }
+  },
+  "host_groups": ["Groom's side", "Bride's side"],
+  "occasions": [
+    {
+      "id": "oc_walimah",
+      "name": { "en": "Walimah", "ar": "الوليمة" },
+      "children_note": {
+        "en": "Boys under 10 and all girls are welcome in the women's hall.",
+        "ar": "الأولاد دون العاشرة وجميع البنات مرحب بهم في قاعة النساء."
+      },
+      "venue_name": "Placeholder Hall",
+      "venue_address": "Amman, Jordan",
+      "maps_url": "https://maps.google.com/?q=Amman",
+      "directions": {
+        "en": "Parking is available beside the hall.",
+        "ar": "يتوفر موقف سيارات بجانب القاعة."
+      }
+    }
+  ],
+  "events": [
+    {
+      "id": "ev_nikah",
+      "name": { "en": "Nikah", "ar": "عقد القران" },
+      "details": {
+        "en": "A small family gathering for the nikah, followed by tea.",
+        "ar": "جمع عائلي صغير لعقد القران، يليه الشاي."
+      },
+      "starts_at": "2027-04-10T16:00",
+      "ends_at": "2027-04-10T18:00",
+      "headcount_lock_at": "2027-03-27T23:59",
+      "capacity": 40,
+      "venue_name": "Family home",
+      "venue_address": "Amman, Jordan",
+      "maps_url": "https://maps.google.com/?q=Amman"
+    },
+    {
+      "id": "ev_walimah_men",
+      "occasion": "oc_walimah",
+      "name": { "en": "Men's walimah", "ar": "وليمة الرجال" },
+      "starts_at": "2027-04-17T19:00",
+      "ends_at": "2027-04-17T23:00",
+      "headcount_lock_at": "2027-04-03T23:59",
+      "capacity": 180
+    },
+    {
+      "id": "ev_walimah_women",
+      "occasion": "oc_walimah",
+      "name": { "en": "Women's walimah", "ar": "وليمة النساء" },
+      "starts_at": "2027-04-17T19:00",
+      "ends_at": "2027-04-17T23:00",
+      "headcount_lock_at": "2027-04-03T23:59",
+      "capacity": 180
+    }
+  ]
+}

@@ -23,10 +23,23 @@ A TypeScript Worker on Cloudflare with a D1 database (`rsvpi`). The schema is in
 
 ```sh
 npm install
-npm run db:migrate:local    # apply migrations to the local D1
-npm run dev                 # run locally (wrangler dev)
+npm run seed:local          # migrate the local D1 and import the placeholder wedding (seed/)
+npm run dev                 # run locally at http://localhost:8787
+npm test                    # unit tests + import tests against the real schema (needs sqlite3)
 npm run typecheck
 ```
+
+### Importing a guest list
+
+Until the admin exists, guests come in through a Wedding config (JSON) and a guest CSV. See [`seed/wedding.json`](./seed/wedding.json) and [`seed/guests.csv`](./seed/guests.csv) for the format. Guest CSV columns are `name, phone, host_group, language, notes`, plus one column per Event id holding Seats as `adults/children` (e.g. `1/3`). Leave the cell blank if that guest isn't invited to that Event.
+
+```sh
+npm run import -- --wedding my-wedding.json --guests guests.csv            # local D1
+npm run import -- --wedding my-wedding.json --guests guests.csv --remote   # live D1 (Infisical creds)
+npm run import -- --wedding my-wedding.json --guests guests.csv --dry-run  # print the SQL only
+```
+
+It writes `out/links-<wedding>-<local|remote>.csv` with each Contact's Personal Link and a tap-to-send WhatsApp link in their language. `out/` is gitignored because Personal Links are secrets. Re-running is safe: it updates names, languages, notes and Host Groups and adds new guests and Invitations, but it never deletes anyone, never changes a Personal Link, and only sets Seat counts on Invitations that are new.
 
 **Deploying** (uses Infisical, `prod` by default; set `INFISICAL_ENV` to change):
 
@@ -36,4 +49,4 @@ npm run deploy              # deploy the Worker
 scripts/wrangler.sh <args>  # any other wrangler command with credentials
 ```
 
-The Worker is currently a placeholder at <https://rsvpi.rsvpi-app.workers.dev/health>. The `workers.dev` address is to be turned off once a custom domain and Cloudflare Access are in place (see [docs/v1-scope.md](./docs/v1-scope.md)).
+The Worker serves guests' Personal Link pages at `/i/<token>` and a health check at <https://rsvpi.rsvpi-app.workers.dev/health>. The `workers.dev` address is to be turned off once a custom domain and Cloudflare Access are in place (see [docs/v1-scope.md](./docs/v1-scope.md)).
