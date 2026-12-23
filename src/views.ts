@@ -41,7 +41,7 @@ export function personalPage(d: PersonalData, o: PageOpts): string {
       : "";
 
   const greeting = pick(d.wedding.greeting_i18n, lang, fb);
-  const header = `<div class="hero"><div class="wrap">${langs}<header class="arch">
+  const header = `<div class="hero"><div class="wrap">${langs}<header class="masthead">
 <h1>${L("greeting", { name: d.contact.display_name })}</h1>
 ${greeting ? `<p>${multiline(greeting)}</p>` : ""}
 <p>${L(d.invitations.length ? "intro" : "nothing")}</p></header></div></div>`;

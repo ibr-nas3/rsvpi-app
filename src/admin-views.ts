@@ -7,62 +7,74 @@ import { languageName, pick } from "./i18n.ts";
 import type { Errors, FormState } from "./rsvp.ts";
 import { rsvpForm } from "./views.ts";
 
+// The admin is a working tool: minimal, sans-serif throughout, same ivory/ink/gold palette as the guest pages.
 const ADMIN_CSS = `
-.topbar{padding:20px max(4vw,16px) 4px}
-.topbar .wrap,main{max-width:1100px}
-.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:14px;color:var(--muted)}
-.brand{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--ink);letter-spacing:.01em}
-.brand::before{content:"✦";color:var(--accent)}
-.who{padding:6px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
-.topbar h1{font-size:clamp(38px,6vw,58px);margin:22px 0 18px}
-nav.admin{display:flex;flex-wrap:wrap;gap:2px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--line);width:fit-content;max-width:100%;box-shadow:var(--shadow)}
-nav.admin a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;padding:9px 16px;border-radius:999px}
-nav.admin a[aria-current]{background:var(--ink);color:var(--bg)}
-@media (hover:hover){nav.admin a:not([aria-current]):hover{color:var(--ink);background:var(--bg)}}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+body{font-size:15px}
+h1,h2,h3,.big{font-family:var(--sans);font-weight:600;letter-spacing:-.02em}
+.topbar{padding:18px max(4vw,16px) 0;border-bottom:1px solid var(--line);background:var(--card)}
+.topbar .wrap,main{max-width:1120px}
+main{padding-top:32px}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted)}
+.brand{display:inline-flex;align-items:center;gap:0;color:var(--ink);text-decoration:none;font-weight:800;font-size:15px;letter-spacing:.08em}
+.brand span{color:var(--gold)}
+.brand::before{content:"";width:18px;height:18px;margin-inline-end:10px;border-radius:50%;border:1.5px solid var(--ink);box-shadow:inset 0 0 0 3px var(--card),inset 0 0 0 9px var(--gold)}
+.who{color:var(--muted)}
+.topbar h1{font-size:clamp(24px,3vw,30px);line-height:1.2;margin:22px 0 14px}
+nav.admin{display:flex;flex-wrap:wrap;gap:24px;margin-bottom:-1px}
+nav.admin a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:500;padding:12px 0;border-bottom:2px solid transparent}
+nav.admin a[aria-current]{color:var(--ink);border-color:var(--ink)}
+@media (hover:hover){nav.admin a:not([aria-current]):hover{color:var(--ink)}}
+.card{text-align:start;border-radius:10px;box-shadow:none;padding:24px}
+.card :is(h2,.meta,p){text-align:start}
+.card > p:not(.meta,.deadline,.note){margin:14px 0 0}
+.card h2{font-size:18px;line-height:1.3;margin:0 0 6px}
+.meta b{display:inline;font-size:inherit;letter-spacing:0;text-transform:none;font-weight:600}
+.card > fieldset:first-of-type{border-top:0;padding-top:0;margin-top:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-bottom:16px}
 .grid .card{margin:0}
-.grid{margin-bottom:20px}
-.card h2{font-size:clamp(28px,4vw,34px)}
-.big{font:400 80px/.9 var(--serif);margin:18px 0 6px;letter-spacing:-.03em}
-.sub{color:var(--muted);font-size:14px;margin:0}
-.bar{display:flex;gap:3px;height:10px;border-radius:999px;overflow:hidden;background:var(--line);margin:18px 0 10px}
-.bar span{display:block;height:100%;border-radius:999px}.bar .c{background:var(--accent)}.bar .u{background:var(--sun)}
-.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted)}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px}
-.dot.c{background:var(--accent)}.dot.u{background:var(--sun)}
+.big{font-size:56px;line-height:1;letter-spacing:-.04em;margin:20px 0 4px}
+.sub{color:var(--muted);font-size:13px;margin:0}
+.bar{display:flex;gap:2px;height:6px;border-radius:999px;overflow:hidden;background:var(--line);margin:18px 0 10px}
+.bar span{display:block;height:100%}.bar .c{background:var(--ink)}.bar .u{background:var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-inline-end:6px}.dot.c{background:var(--ink)}.dot.u{background:var(--gold)}
 .foot{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
-.warn{color:var(--err);font-weight:600;font-size:14px;margin:10px 0 0}
-.rollup{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:15px;margin:0 0 20px;padding:14px 20px;border-radius:18px;background:radial-gradient(60% 140% at 0% 0%,var(--g1),transparent 70%),var(--card);border:1px solid var(--line)}
-form.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 16px;padding:16px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
-form.filters label{display:grid;gap:6px;font-size:13px;font-weight:500;color:var(--muted);flex:1 1 160px}
-select,input[type=tel],input[type=search],input[type=number]{font:16px/1.4 var(--sans);color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;width:100%;min-height:46px}
-select:focus,input[type=tel]:focus,input[type=search]:focus,input[type=number]:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 4px var(--tint)}
-button{font-size:15px;padding:14px 24px;min-height:48px}
-form.filters button,.inline-btn{width:auto;min-height:46px;padding:12px 22px;box-shadow:none}
-.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
-.card .scroll{border:0;box-shadow:none;border-radius:0}
-table{border-collapse:collapse;width:100%;font-size:15px}
-th,td{text-align:start;padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.warn{color:var(--err);font-weight:600;font-size:13px;margin:10px 0 0}
+.rollup{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:14px;margin:0 0 16px;padding:14px 18px;border-radius:10px;background:var(--tint);color:var(--tint-ink)}
+.rollup b{color:var(--ink)}
+form.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 16px}
+form.filters label{display:grid;gap:6px;font-size:12px;font-weight:500;color:var(--muted);flex:1 1 160px}
+select,input[type=tel],input[type=search],input[type=number],input[type=text],textarea{font:15px/1.4 var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-height:42px}
+select:focus,input:focus,textarea:focus{border-color:var(--ink);outline:0;box-shadow:0 0 0 3px var(--tint)}
+button{font-size:14px;letter-spacing:0;text-transform:none;border-radius:8px;padding:12px 20px;min-height:44px}
+form.filters button,.inline-btn,.danger{width:auto}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.card .scroll{border:0;border-radius:0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:start;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:0}
-th{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
-@media (hover:hover){tbody tr:hover td{background:light-dark(#fdf9f5,#221d1b)}}
-td a{font-weight:600;color:var(--ink);text-decoration-color:var(--line);text-decoration-thickness:2px}
-@media (hover:hover){td a:hover{text-decoration-color:var(--accent)}}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--line)}
+th{color:var(--muted);font-size:12px;font-weight:500}
+@media (hover:hover){tbody tr:hover td{background:var(--field)}}
+td a{font-weight:600;color:var(--ink);text-decoration:none}
+td a.send{color:var(--accent);font-weight:500;text-decoration:underline;text-decoration-color:var(--gold)}
+@media (hover:hover){td a:hover{text-decoration:underline;text-decoration-color:var(--gold)}}
+.chip{display:inline-flex;align-items:center;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--line)}
 .chip.responded{background:var(--ok);color:var(--ok-ink)}
-.chip.pending{background:light-dark(#fff4d6,#3a2f14);color:light-dark(#8a5a00,#f6c35b)}
+.chip.pending{background:var(--tint);color:var(--tint-ink)}
 .chip.declined{background:transparent;border:1px solid var(--line);color:var(--muted)}
 .chip.reconfirm{background:transparent;border:1px solid var(--err);color:var(--err)}
 .muted{color:var(--muted)}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
-.row label,.stack-form label{display:grid;gap:6px;font-size:14px;color:var(--muted)}
+.row label,.stack-form label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
 .stack-form{display:grid;gap:14px}
 .seats-table input{max-width:96px}
-.links{display:grid;gap:10px;font-size:15px}
+.links{display:grid;gap:10px;font-size:14px}
 .links input{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
-.danger{background:transparent;color:var(--err);border:1.5px solid var(--err);box-shadow:none;width:auto}
+.danger{background:transparent;color:var(--err);border:1px solid var(--err)}
 textarea.copy{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:160px}
-h3{font:600 17px/1.3 var(--sans);margin:0 0 14px}
+h3{font-size:15px;line-height:1.3;margin:0 0 14px}
+.card .card{box-shadow:none;padding:20px}
+.signin{max-width:420px;margin:0 auto;text-align:center}.signin .brand{margin-bottom:28px}.signin h1{font-size:24px;margin:0 0 8px}.signin p{color:var(--muted);margin:0}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 16px}}
 `;
 
@@ -95,9 +107,9 @@ export function shell(s: Shell, title: string, body: string, flash?: string): st
     .join("");
   return layout(
     "en",
-    `${title} · Admin`,
+    `${title} · RSVP-I`,
     `<header class="topbar"><div class="wrap">
-<div class="top"><span class="brand">rsvpi admin</span><span class="who">${esc(s.email)}</span></div>
+<div class="top"><a class="brand" href="/admin" aria-label="RSVP-I">RSVP<span>-I</span></a><span class="who">${esc(s.email)}</span></div>
 <h1>${esc(s.wedding.name)}</h1>
 <nav class="admin" aria-label="Admin">${links}</nav></div></header>
 <main>${flash ? `<p class="note" role="status">${esc(flash)}</p>` : ""}${body}</main>`,
@@ -106,7 +118,12 @@ export function shell(s: Shell, title: string, body: string, flash?: string): st
 }
 
 export function messagePage(title: string, text: string): string {
-  return layout("en", title, `<div class="hero solo"><div class="wrap"><header class="arch"><h1>${esc(title)}</h1><p>${esc(text)}</p></header></div></div>`, ADMIN_CSS);
+  return layout(
+    "en",
+    `${title} · RSVP-I`,
+    `<main class="solo"><div class="card signin"><span class="brand">RSVP<span>-I</span></span><h1>${esc(title)}</h1><p>${esc(text)}</p></div></main>`,
+    ADMIN_CSS,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -184,7 +201,7 @@ export function guestsPage(
         .join("");
       const l = links(g);
       return `<tr><td><a href="/admin/guests/${esc(g.id)}">${esc(g.name)}</a><br><span class="muted">${esc(g.phone ?? "no phone")}</span></td>${cells}
-<td>${l.whatsapp ? `<a href="${esc(l.whatsapp)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : `<span class="muted">no phone</span>`}</td></tr>`;
+<td>${l.whatsapp ? `<a class="send" href="${esc(l.whatsapp)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : `<span class="muted">no phone</span>`}</td></tr>`;
     })
     .join("");
 
