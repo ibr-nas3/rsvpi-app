@@ -1,6 +1,6 @@
 # Data model (D1)
 
-The schema is [`migrations/0001_init.sql`](../migrations/0001_init.sql), plus [`0002`](../migrations/0002_wedding_invite_settings.sql), which adds `wedding.invite_message_i18n` (tap-to-send text, with `{name}` and `{link}`) and `wedding.default_country_code`. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
+The schema is [`migrations/0001_init.sql`](../migrations/0001_init.sql), plus [`0002`](../migrations/0002_wedding_invite_settings.sql), which adds `wedding.invite_message_i18n` (tap-to-send text, with `{name}` and `{link}`) and `wedding.default_country_code`. [`0006`](../migrations/0006_plans.sql) adds `wedding.plan` and `wedding.currency` and the `contact_household_cap` trigger, which refuses a new Contact past the Plan's cap ([pricing.md](pricing.md)). Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ```mermaid
 erDiagram
@@ -83,7 +83,7 @@ Reminders are made idempotent by a partial unique index on `message_log (contact
 - A Host Group on an Invitation belongs to the same Wedding. This is a single-column foreign key, because a composite one with `ON DELETE SET NULL` would also try to null `wedding_id`.
 - Asking for re-confirmation sets `invitation.needs_reconfirm` on the affected Invitations when the `event_update` row is written.
 - The purge date: the last Event's end (or start) plus 30 days, computed when needed (`src/purge.ts`); `wedding.purge_after` records it when the purge runs.
-- Setting `updated_at` on writes (no triggers).
+- Setting `updated_at` on writes. The only trigger is the Plan's household cap, which must hold for every way a Contact is added.
 
 ## Verified
 

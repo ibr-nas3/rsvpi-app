@@ -2,6 +2,7 @@
 
 import { token, uuidv7 } from "../../src/ids.ts";
 import { normalizePhone } from "../../src/phone.ts";
+import { PLANS, isCurrency, isPlanId, type Currency, type PlanId } from "../../src/plans.ts";
 
 export { normalizePhone, token, uuidv7 };
 
@@ -18,6 +19,8 @@ export type WeddingConfig = {
     greeting?: Texts;
     gift?: { url: string; text?: Texts } | null;
     invite_message?: Texts; // tap-to-send text; {name} and {link} are replaced
+    plan?: PlanId; // owner-only: set when given, else a new Wedding starts on "free" and an existing one keeps its plan
+    currency?: Currency;
   };
   host_groups: string[];
   occasions?: Array<{
@@ -205,6 +208,8 @@ export function validateConfig(c: WeddingConfig): void {
     throw new Error(`timezone "${w.timezone}" isn't a valid IANA timezone`);
   }
   if (!w.languages.includes(w.default_lang)) throw new Error("default_lang must be one of languages");
+  if (w.plan !== undefined && !isPlanId(w.plan)) throw new Error(`plan "${w.plan}" isn't one of free, wedding, large`);
+  if (w.currency !== undefined && !isCurrency(w.currency)) throw new Error(`currency "${w.currency}" isn't one of GBP, EUR, USD`);
   const occasions = new Set((c.occasions ?? []).map((o) => o.id));
   const seen = new Set<string>();
   for (const e of c.events) {
@@ -225,17 +230,23 @@ export function validateConfig(c: WeddingConfig): void {
  */
 export function buildImportSql(c: WeddingConfig, guests: GuestRow[]): string {
   validateConfig(c);
+  // The contact_household_cap trigger is the real check; this one fails early with a clearer message when the CSV
+  // alone is over the plan's cap. A plan isn't known here unless the config names it, so "free" is assumed.
+  const cap = PLANS[c.wedding.plan ?? "free"].households;
+  if (guests.length > cap) {
+    throw new Error(`the guest list has ${guests.length} households, over the ${c.wedding.plan ?? "free"} plan's ${cap}; set "plan" in the wedding config`);
+  }
   const w = c.wedding;
   const W = q(w.id);
   const tz = w.timezone;
   const s: string[] = [];
 
-  s.push(`INSERT INTO wedding (id, name, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, invite_message_i18n, default_country_code)
-VALUES (${W}, ${q(w.name)}, ${q(tz)}, ${q(w.default_lang)}, ${q(JSON.stringify(w.languages))}, ${q(i18n(w.greeting))}, ${w.gift ? 1 : 0}, ${q(i18n(w.gift?.text))}, ${q(w.gift?.url)}, ${q(i18n(w.invite_message))}, ${q(w.default_country_code)})
+  s.push(`INSERT INTO wedding (id, name, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, invite_message_i18n, default_country_code, plan, currency)
+VALUES (${W}, ${q(w.name)}, ${q(tz)}, ${q(w.default_lang)}, ${q(JSON.stringify(w.languages))}, ${q(i18n(w.greeting))}, ${w.gift ? 1 : 0}, ${q(i18n(w.gift?.text))}, ${q(w.gift?.url)}, ${q(i18n(w.invite_message))}, ${q(w.default_country_code)}, ${q(w.plan ?? "free")}, ${q(w.currency ?? "GBP")})
 ON CONFLICT (id) DO UPDATE SET name = excluded.name, timezone = excluded.timezone, default_lang = excluded.default_lang,
   languages = excluded.languages, greeting_i18n = excluded.greeting_i18n, gift_enabled = excluded.gift_enabled,
   gift_text_i18n = excluded.gift_text_i18n, gift_url = excluded.gift_url, invite_message_i18n = excluded.invite_message_i18n,
-  default_country_code = excluded.default_country_code;`);
+  default_country_code = excluded.default_country_code${w.plan ? ", plan = excluded.plan" : ""}${w.currency ? ", currency = excluded.currency" : ""};`);
 
   for (const name of c.host_groups) {
     s.push(`INSERT INTO host_group (id, wedding_id, name) VALUES (${q(uuidv7())}, ${W}, ${q(name)}) ON CONFLICT (wedding_id, name) DO NOTHING;`);

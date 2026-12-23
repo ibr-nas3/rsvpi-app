@@ -20,6 +20,7 @@ import {
 } from "./design.ts";
 import { ORNAMENT, ORNAMENT_STAR, UI_LANGS, esc, layout } from "./html.ts";
 import { dir, languageName, pick, type I18nMap } from "./i18n.ts";
+import { PLANS, PLAN_NAMES, capMessage } from "./plans.ts";
 import { purgeDate } from "./purge.ts";
 import { REPLY_WINDOWS, RESERVE_MAX_SEATS, freeSeats, replyByFor, reservePrompt, type ReserveEntry } from "./reserve.ts";
 import type { Errors, FormState } from "./rsvp.ts";
@@ -201,7 +202,22 @@ export function messagePage(title: string, text: string): string {
 // Overview
 // ---------------------------------------------------------------------------
 
-export function overviewPage(s: Shell, stats: EventStats[], now: number, waiting: Map<string, number> = new Map(), flash?: string): string {
+/** The Wedding's plan and how much of its household cap is used; a warning from 90%. */
+function planLine(w: AdminWedding, households: number): string {
+  const cap = PLANS[w.plan].households;
+  const text = `${PLAN_NAMES[w.plan]} plan: ${households.toLocaleString("en")} of ${cap.toLocaleString("en")} households.`;
+  if (households >= cap) return `<p class="warn plan">${esc(capMessage(w.plan))}</p>`;
+  return `<p class="${households >= cap * 0.9 ? "warn" : "sub"} plan">${esc(text)}${households >= cap * 0.9 ? " You're close to the limit." : ""}</p>`;
+}
+
+export function overviewPage(
+  s: Shell,
+  stats: EventStats[],
+  now: number,
+  waiting: Map<string, number> = new Map(),
+  flash?: string,
+  households?: number,
+): string {
   const pct = (n: number, of: number) => (of > 0 ? Math.min(100, (n / of) * 100) : 0);
   const cards = stats.map((e) => {
     const scale = Math.max(e.capacity ?? 0, e.allocated, 1);
@@ -239,7 +255,8 @@ ${afterwards(e, now)}
     purge === null
       ? ""
       : `<p class="${soon ? "warn" : "sub"} retention">Guests' details are deleted on ${esc(fmtDay(purge, s.wedding.timezone))}, 30 days after your last Event. Before then, keep what you need: <a href="/admin/guests.csv">guest list (CSV)</a> · <a href="/admin/caterer.csv">caterer (CSV)</a>.</p>`;
-  return shell(s, "Overview", `${retention}${rollups}<div class="grid">${cards.join("") || "<p>No events yet. Import a wedding config to add some.</p>"}</div>`, flash);
+  const plan = households === undefined ? "" : planLine(s.wedding, households);
+  return shell(s, "Overview", `${plan}${retention}${rollups}<div class="grid">${cards.join("") || "<p>No events yet. Import a wedding config to add some.</p>"}</div>`, flash);
 }
 
 const percent = (x: number) => `${Math.round(x * 100)}%`;

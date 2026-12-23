@@ -1,6 +1,7 @@
 // Shared HTML: escaping, the page shell and styles, response headers, and the pages that show no wedding data.
 
 import { dir, languageName, t, type StringKey } from "./i18n.ts";
+import { CURRENCIES, PLANS, PLAN_IDS, formatPrice, type Currency, type PlanId } from "./plans.ts";
 
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const esc = (s: unknown): string => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
@@ -139,6 +140,10 @@ html[dir=rtl] button{letter-spacing:0;font-size:16px}
 .privacy{margin:56px auto 8px;max-width:520px;text-align:center;font-size:13px;line-height:1.6;color:var(--muted)}.privacy p{margin:0 0 6px}.privacy a{color:var(--ink)}
 .policy{text-align:start}.policy h2{font-family:var(--serif);font-weight:var(--serif-weight);font-size:22px;margin:24px 0 6px;color:var(--ink)}.policy h2:first-child{margin-top:0}.policy p{margin:0;color:var(--ink);line-height:1.65}
 html[dir=rtl] .policy h2{font-family:var(--serif-ar);font-weight:var(--serif-ar-weight)}
+.plans{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 28px}.plans .card{margin:0;padding:32px 16px}.card.notes > p{margin:0 0 14px;max-width:none}.card.notes > p:last-child{margin:0}
+.plans h2{font-family:var(--serif);font-weight:var(--serif-weight);font-size:24px;margin:0;color:var(--ink)}html[dir=rtl] .plans h2{font-family:var(--serif-ar);font-weight:var(--serif-ar-weight)}
+.plans .price{font:var(--serif-weight) 44px/1.1 var(--serif);color:var(--ink);margin:16px 0 4px}.plans .card > p.sub{font-size:13px;color:var(--muted);margin:6px auto 0}
+.currencies{justify-content:center;margin:0 0 20px}.soon{text-align:center;color:var(--muted);margin:0 auto 28px;max-width:46ch}
 .gift::before{margin-bottom:22px}
 .gift p{margin:0 auto 22px;max-width:40ch;font:var(--serif-weight) 22px/1.4 var(--serif)}
 html[dir=rtl] .gift p{font:400 20px/1.7 var(--serif-ar)}
@@ -203,9 +208,10 @@ export function uiLang(url: URL, acceptLanguage: string | null): string {
   return preferred.find((x) => UI_LANGS.includes(x.lang))?.lang ?? UI_LANGS[0];
 }
 
-function languageLinks(path: string, lang: string): string {
+/** `query` is kept on every link (e.g. "&currency=EUR" on /pricing). */
+function languageLinks(path: string, lang: string, query = ""): string {
   return `<nav class="langs" aria-label="Language">${UI_LANGS.map(
-    (l) => `<a href="${esc(path)}?lang=${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${esc(languageName(l))}</a>`,
+    (l) => `<a href="${esc(path)}?lang=${l}${esc(query)}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${esc(languageName(l))}</a>`,
   ).join("")}</nav>`;
 }
 
@@ -232,6 +238,30 @@ export function privacyPage(lang: string): string {
     t(lang, "privacyTitle"),
     `<div class="hero"><div class="wrap">${languageLinks("/privacy", lang)}<header class="masthead"><h1>${L("privacyTitle")}</h1><p class="intro">${L("privacyIntro")}</p></header>
 <main><section class="card policy">${sections}</section></main></div></div>`,
+  );
+}
+
+const PLAN_KEY: Record<PlanId, StringKey> = { free: "planSmall", wedding: "planWedding", large: "planLarge" };
+
+/** /pricing: the plans (src/plans.ts) in the visitor's language and currency, with the privacy promise beside them. */
+export function pricingPage(lang: string, currency: Currency): string {
+  const L = (k: StringKey) => esc(t(lang, k));
+  const num = new Intl.NumberFormat(lang);
+  const plans = PLAN_IDS.map((id) => {
+    const p = PLANS[id];
+    const price = p.price ? formatPrice(p.price[currency], currency, lang) : t(lang, "planFree");
+    return `<section class="card"><h2>${L(PLAN_KEY[id])}</h2><p class="price">${esc(price)}</p>${p.price ? `<p class="sub">${L("planOnce")}</p>` : ""}<p class="sub">${esc(t(lang, "planHouseholds", { n: num.format(p.households) }))}</p></section>`;
+  }).join("");
+  const currencies = `<nav class="langs currencies" aria-label="${L("pricingCurrency")}">${CURRENCIES.map(
+    (c) => `<a href="/pricing?lang=${esc(lang)}&amp;currency=${c}"${c === currency ? ' aria-current="true"' : ""}>${c}</a>`,
+  ).join("")}</nav>`;
+  const notes = (["pricingHouseholds", "pricingIncluded", "pricingPrivacy", "pricingRefund", "pricingTax"] as const).map((k) => `<p>${L(k)}</p>`).join("");
+  return layout(
+    lang,
+    t(lang, "pricingTitle"),
+    `<div class="hero"><div class="wrap">${languageLinks("/pricing", lang, `&currency=${currency}`)}<header class="masthead"><h1>${L("pricingTitle")}</h1><p class="intro">${L("pricingIntro")}</p></header>
+<main><p class="soon">${L("pricingSoon")}</p>${currencies}<div class="plans">${plans}</div><section class="card policy notes">${notes}</section>
+<footer class="privacy"><a href="/privacy?lang=${esc(lang)}">${L("privacyLink")}</a></footer></main></div></div>`,
   );
 }
 

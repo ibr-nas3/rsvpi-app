@@ -58,6 +58,40 @@ describe("site root", () => {
   });
 });
 
+describe("pricing page", () => {
+  it("shows every plan in every guest language, without touching the database", async () => {
+    for (const lang of ["en", "ar", "ur", "ms", "tr", "fr"]) {
+      const res = await get(`/pricing?lang=${lang}&currency=GBP`);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.match(html, new RegExp(`<html lang="${lang}"`));
+      assert.equal(html.match(/class="price"/g)?.length, 3, lang);
+    }
+  });
+
+  it("prices in the currency asked for, and keeps it when switching language", async () => {
+    const html = await (await get("/pricing?lang=en&currency=EUR")).text();
+    assert.match(html, />€35</);
+    assert.match(html, />€59</);
+    assert.match(html, /href="\/pricing\?lang=fr&amp;currency=EUR"/);
+    assert.match(await (await get("/pricing", { "accept-language": "en-US" })).text(), />\$35</);
+  });
+
+  it("puts the privacy promise and the refund beside the prices, and says sign-up isn't open", async () => {
+    const html = await (await get("/pricing?lang=en")).text();
+    assert.match(html, />£29</);
+    assert.match(html, /never sold/);
+    assert.match(html, /Full refund until you send your first invitation/);
+    assert.match(html, /Sign-ups aren&#39;t open yet/);
+    assert.match(html, /href="\/privacy\?lang=en"/);
+  });
+
+  it("only accepts GET and HEAD", async () => {
+    const res = await worker.fetch(new Request("https://rsvpi.example/pricing", { method: "POST" }), {});
+    assert.equal(res.status, 405);
+  });
+});
+
 describe("unknown pages", () => {
   for (const path of ["/nope", "/favicon.ico", "/i/short", "/admin"]) {
     it(`${path} gets a friendly 404 page, not plain text`, async () => {

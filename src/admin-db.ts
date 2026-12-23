@@ -5,14 +5,15 @@ import { loadForContact, type ContactRow, type PersonalData } from "./db.ts";
 import { parseDesign, type Design, type DesignImage } from "./design.ts";
 import type { I18nMap } from "./i18n.ts";
 import { token, uuidv7 } from "./ids.ts";
+import { capMessage, isHouseholdCap, type Currency, type PlanId } from "./plans.ts";
 import type { SeatRow } from "./rsvp.ts";
 
-export type AdminWedding = { id: string; name: string; default_lang: string; languages: string; timezone: string };
+export type AdminWedding = { id: string; name: string; default_lang: string; languages: string; timezone: string; plan: PlanId; currency: Currency };
 
 export async function weddingsFor(db: D1Database, email: string): Promise<AdminWedding[]> {
   const { results } = await db
     .prepare(
-      `SELECT w.id, w.name, w.default_lang, w.languages, w.timezone
+      `SELECT w.id, w.name, w.default_lang, w.languages, w.timezone, w.plan, w.currency
          FROM wedding w JOIN wedding_admin a ON a.wedding_id = w.id
         WHERE a.email = ? AND w.purged_at IS NULL ORDER BY w.created_at`,
     )
@@ -273,9 +274,16 @@ export async function applySeatPlans(db: D1Database, weddingId: string, contactI
   if (stmts.length) await db.batch(stmts);
 }
 
+/** Contacts (households) the Wedding holds now: what its plan's cap counts. */
+export async function householdCount(db: D1Database, weddingId: string): Promise<number> {
+  const row = await db.prepare("SELECT count(*) AS n FROM contact WHERE wedding_id = ?").bind(weddingId).first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
 export async function createGuest(
   db: D1Database,
   weddingId: string,
+  plan: PlanId,
   g: { name: string; phone: string | null; lang: string; notes: string | null; hostGroupId: string | null },
 ): Promise<string> {
   const id = uuidv7();
@@ -289,6 +297,7 @@ export async function createGuest(
       .run();
   } catch (e) {
     if (isUniquePhone(e)) throw new ConflictError("Another guest already has this phone number.");
+    if (isHouseholdCap(e)) throw new ConflictError(capMessage(plan));
     throw e;
   }
   return id;

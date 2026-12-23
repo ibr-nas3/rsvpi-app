@@ -6,6 +6,8 @@
     "default_lang": "en",
     "languages": ["en", "ar"],
     "default_country_code": "+962",
+    "plan": "large",
+    "currency": "GBP",
     "greeting": {
       "en": "With gratitude to Allah, we'd be honoured to have you with us as we celebrate our nikah and walimah.",
       "ar": "بحمد الله وتوفيقه، يسعدنا ويشرفنا حضوركم لمشاركتنا فرحة عقد القران والوليمة."

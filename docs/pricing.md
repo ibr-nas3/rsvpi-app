@@ -1,52 +1,94 @@
-# Pricing (proposal, not live)
+# Pricing
 
-Status: groundwork for self-serve, which comes after our own wedding ([v1-scope.md](v1-scope.md)). Nothing here is built. Prices and the free tier are open decisions for the owner. Competitor prices come from [research/competitors.md](research/competitors.md) (accessed 2026-12-23).
+Status: decided 2026-12-23. Plans, the household cap and the `/pricing` page are built. Checkout is not: it needs a Paddle seller account. Self-serve sign-up still comes after our own wedding ([v1-scope.md](v1-scope.md)). Competitor prices come from [research/competitors.md](research/competitors.md) (§3.7 for the UK, accessed 2026-12-23).
 
 ## Who we price for first
 
-Muslim couples in the UK, EU and North America whose guests are spread across the Gulf, the Levant, South Asia or Southeast Asia (moat 2 in the research). They compare us with Western tools priced in GBP/EUR/USD, not with Gulf vendors priced per guest in SAR/AED. Gulf, Malaysian and Indonesian prices are far lower (RM10–60 a wedding in Malaysia). Regional prices there are a later, separate decision.
+Muslim couples in the UK, EU and North America whose guests are spread across the Gulf, the Levant, South Asia or Southeast Asia (moat 2 in the research). They compare us with UK and Western tools priced in GBP/EUR/USD, not with Gulf vendors priced per guest in SAR/AED.
 
 ## Unit: one Wedding, priced by households, not guests
 
-- One payment covers one Wedding and all its Events (nikah, both walimah halls, mehndi…). Every feature is included: Design and Templates, Printed Invitations, Reserve List, caterer export, all languages.
-- Tiers count **Contacts (households)**, not Seats or guests. A household of 6 costs the same as a household of 1, and Seats Released at the Headcount Lock cost nothing. This is the research's point about pricing units: per-guest vendors (da3wa 2.50–3.50 SAR/guest, Kart per 50 invitations) earn more when hosts over-invite, so they have a reason not to copy a Release-first workflow.
-- No subscriptions. A wedding is a one-off. The Private Wedding App's AED 74.99/month is the exception, and it also sells a lifetime licence.
+- One payment covers one Wedding and all its Events (nikah, both walimah halls, mehndi…). Every feature is included in every plan, the free one too: Design and Templates, Printed Invitations, Reserve List, caterer export, all six guest languages.
+- Plans count **Contacts (households)**, not Seats or guests. A household of 6 costs the same as a household of 1, and Seats Released at the Headcount Lock cost nothing. Per-guest vendors (da3wa 2.50–3.50 SAR/guest, Kart per 50 invitations) and per-event tools (You Got An Invite, Kindly Reply by guests) earn more when hosts over-invite, so they have a reason not to copy a Release-first workflow.
+- No subscriptions. A wedding is a one-off.
 
-## Proposed tiers
+## Plans
 
-Prices are set per currency (rounded "shelf" prices), not converted from GBP at the day's exchange rate. Consumer prices are shown **including VAT** in the UK and EU.
+Prices are set per currency (rounded "shelf" prices), not converted at the day's exchange rate. UK and EU prices **include VAT**; in the US, sales tax is added at checkout where it applies.
 
-| Tier | Households | Events | GBP | EUR | USD |
+| Plan | Households | Events | GBP | EUR | USD |
 |---|---|---|---|---|---|
-| Nikah | up to 25 | 1 | free | free | free |
-| Wedding | up to 300 | unlimited | £49 | €59 | $59 |
-| Large wedding | up to 1,000 | unlimited | £89 | €99 | $99 |
+| Small | up to 50 | unlimited | free | free | free |
+| Wedding | up to 300 | unlimited | £29 | €35 | $35 |
+| Large wedding | up to 1,000 | unlimited | £49 | €59 | $59 |
 
-Anchors (same tier of features where possible):
+The source of truth is `PLANS` in [`src/plans.ts`](../src/plans.ts).
 
-- The Private Wedding App, Gulf diaspora, 16 languages: AED 699 lifetime (about $189).
-- Gulf per-guest vendors, 300 guests: about 300–1,050 SAR (about £60–220), mostly WhatsApp delivery included.
-- Greenvelope: from $19 per mailing, priced per person. Evite premium: $17.99–99.99 per event. Paperless Post: about $0.48 per recipient.
-- Free-to-host Western tools (Zola, Joy, Minted) are paid for by registries and ads. Our answer is the privacy promise, not a lower price.
+### Why these prices (research, 2026-12-23)
 
-The free Nikah tier covers a small family nikah end to end. It also lets couples try the guest page, the Design and the Reserve List before paying for the walimah.
+The first proposal was £49/€59/$59 and £89/€99/$99 with a 25-household free tier. UK prices turned out lower, and the two products aimed at the same couples charge £49 or more:
 
-## Money and tax (to confirm with an accountant before launch)
+| Product | What a nikah + walimah wedding costs |
+|---|---|
+| NoorWeds (Muslim, UK) | £49.99 for one event; £100 for mehndi, nikah and walima |
+| Invites by Najm (Muslim, UK) | £49 for the whole wedding (£24.50 launch offer to 31 January) |
+| Kindly Reply | £39 up to 150 guests; £79 for unlimited guests and a caterer report |
+| You Got An Invite | £35 up to 150 guests per event; £75 for unlimited guests and several events |
+| RSVP Websites | £40 launch price (usually £59), one event |
+| Invitea | free invitation and RSVP; £19.99 Premium |
+| Our Invite | free beta; £9.99 planned |
 
-- Use a payment provider that acts as **merchant of record**, which collects and files VAT/sales tax in each buyer's country. Selling digital services to consumers in the EU and UK means charging the buyer's local VAT rate, so selling directly would mean registering for UK VAT and the EU One-Stop Shop ourselves.
-- Store each price as an integer in the currency's minor unit (pence, cents) per currency, never as a converted float. Display with `Intl.NumberFormat(lang, { style: "currency", currency })`, so "£49", "49 €" and "$59" follow each guest-page language's conventions.
-- The app never handles card details. The Gift Link rule ("the app never handles money") stays separate: it concerns guests' gifts to the couple, not our fees.
+So:
 
-## What building it will need (later)
+- **Wedding at £29** costs less than every product that offers a caterer report or several events: 41% less than Najm's full price, 71% less than NoorWeds' multi-event suite, and 63% less than Kindly Reply's caterer tier. It sits above Invitea and Our Invite, which offer one event with no halls, Seats or caterer numbers.
+- **Large at £49** matches Najm's full price for up to 1,000 households.
+- **Small is free up to 50 households with every Event.** That is more generous than You Got An Invite (50 guests per event) or Luqya (10 guests). A small family nikah and walimah fits, and so does trying the guest page, the Design and the Reserve List for real before paying.
+- Per-guest Gulf pricing (about 300–1,050 SAR for 300 guests) and The Private Wedding App (AED 699 lifetime) are both far above these prices.
 
-- `wedding.plan` (tier) and `wedding.currency`, a household cap checked when adding guests and on import, and an upgrade path that never blocks a guest's reply.
-- A pricing page in each guest-page language (the same six), with the privacy promise beside the price.
-- Receipts, refund policy (proposal: full refund until the first invitation is sent), and data-processing terms for couples ([v1-scope.md](v1-scope.md), "Legal and abuse").
+What one sale leaves after VAT and Paddle's fee (5% + 50¢ on the VAT-inclusive price):
+
+| Plan | Price | VAT (UK 20%) | Paddle | Left |
+|---|---|---|---|---|
+| Wedding | £29 | £4.83 | about £1.85 | about £22.30 |
+| Large | £49 | £8.17 | about £2.85 | about £38.00 |
+
+Running costs per Wedding are close to nothing (Workers, D1, R2), so the free plan is affordable. Tap-to-send WhatsApp costs us nothing either.
+
+## How the cap works (built)
+
+- `wedding.plan` (`free`, `wedding`, `large`) and `wedding.currency` (`GBP`, `EUR`, `USD`); see [`migrations/0006_plans.sql`](../migrations/0006_plans.sql). New Weddings start on `free`. Weddings that predate plans (our own) were moved to `large`.
+- The SQL trigger `contact_household_cap` refuses a new Contact past the plan's cap. It covers the admin and the CSV import. A Contact re-imported with the same phone is not a new household. The import also refuses early, before touching the database, when the CSV alone is over the cap.
+- **The cap never blocks a guest.** It only stops hosts adding new Contacts. Replies, Seats, the Reserve List and invitations to existing Contacts are unaffected. At the cap, the admin says so and names the next plan's cap. The overview shows "N of cap households" and warns from 90%.
+- For now, the plan is set by the owner, through `"plan"` in the wedding config or SQL. Checkout will set it once it exists.
+
+## Pricing page (built)
+
+`/pricing` on the guest Worker, in the six guest languages, in GBP, EUR or USD (`?currency=`, else from the visitor's region, else EUR for French and GBP otherwise). The privacy promise and the refund policy sit beside the prices. It says sign-up isn't open yet, and like every page it is `noindex` until it is.
+
+## Decisions (were open)
+
+1. **Price points and free tier:** the plans above. The free tier is 50 households with every Event, not one Event of any size: a cap on Events would penalise the nikah-plus-walimah weddings we're built for.
+2. **Large at launch:** yes. It costs nothing to offer (it is a number in `PLANS` and the trigger), and it means the largest weddings aren't turned away.
+3. **Merchant of record: Paddle.** 5% + 50¢ per transaction, no monthly fee, sets fixed prices per currency, and files UK and EU VAT as the seller. The others:
+   - Lemon Squeezy stopped taking new sellers and shuts down on 31 March 2027.
+   - Polar charges new accounts 5% + 50¢ plus 1.5% on non-US cards.
+   - Creem is the cheapest (3.9% + 40¢, about £0.40 less per £29 sale), but younger. It is the fallback if Paddle rejects the account.
+   - Selling through Stripe directly would mean registering for UK VAT and the EU One-Stop Shop ourselves.
+4. **Regional prices:** not at launch. The first market is the UK, EU and North America in GBP/EUR/USD. Regional markets open one at a time, each with its own shelf prices set from that market's research. Malaysia is likely first (Malay is already a guest language; local tools charge RM10–60), then the Gulf (SAR/AED), Indonesia (IDR) and Pakistan (PKR). Visitors from elsewhere see GBP.
+
+## Money and tax
+
+- Paddle is the merchant of record: it collects and files VAT/sales tax in each buyer's country and sends the receipt. The app never handles card details. (To confirm with an accountant before launch.)
+- Prices are stored as integers in each currency's minor unit (pence, cents), never as converted floats. They are displayed with `Intl.NumberFormat(lang, { style: "currency", currency, currencyDisplay: "narrowSymbol" })`, so they read "£29", "35 €" or "$35" in each guest-page language. Arabic pages use the English form, because Arabic's own "US$" is reordered on a right-to-left page.
+- The Gift Link rule ("the app never handles money") stays separate: it concerns guests' gifts to the couple, not our fees.
+
+## Refunds
+
+Full refund until the first invitation is sent. This is stated on the pricing page.
+
+## Still to build (when self-serve opens)
+
+- Checkout: a Paddle seller account, its products and prices matching `PLANS`, and a webhook that sets `wedding.plan` (and `currency`) after payment. Upgrading pays the difference.
+- Sign-up and login ([v1-scope.md](v1-scope.md), "Later").
+- Data-processing terms for couples and terms of sale. These need a solicitor and can't be drafted here.
 - WhatsApp Business API messages, if ever offered, passed through at cost. Tap-to-send stays free.
-
-## Open decisions
-
-1. Price points, and whether the free tier is 25 households or one Event of any size.
-2. Whether Large is needed at launch or comes on request.
-3. Merchant-of-record provider.
-4. Regional prices (MYR, IDR, PKR, SAR/AED) and the markets to open after the UK/EU.
