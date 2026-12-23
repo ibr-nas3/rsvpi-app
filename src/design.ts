@@ -25,6 +25,26 @@ export const PALETTES = {
     t: { bg: "#fcf7f5", card: "#ffffff", field: "#fdf9f8", ink: "#2b1d20", muted: "#7a6a6d", line: "#efe2e0",
          gold: "#b07d86", accent: "#8c5160", tint: "#f8ecee", tintInk: "#7a4352", ok: "#f1f5ef", okInk: "#35573c" },
   },
+  midnight: {
+    label: "Midnight & gold",
+    t: { bg: "#f6f5f1", card: "#ffffff", field: "#fafaf7", ink: "#151d33", muted: "#636878", line: "#e3e2dc",
+         gold: "#b38f52", accent: "#24365f", tint: "#eef0f5", tintInk: "#24365f", ok: "#eef3ee", okInk: "#2f5338" },
+  },
+  sage: {
+    label: "Sage & cream",
+    t: { bg: "#f6f5ee", card: "#fffffb", field: "#fbfaf5", ink: "#232b25", muted: "#667064", line: "#e2e2d6",
+         gold: "#a8925c", accent: "#566f59", tint: "#eef1e9", tintInk: "#43593f", ok: "#eef3ec", okInk: "#36553b" },
+  },
+  burgundy: {
+    label: "Burgundy & gold",
+    t: { bg: "#fbf7f2", card: "#ffffff", field: "#fdfaf6", ink: "#2a1418", muted: "#75666a", line: "#eee3da",
+         gold: "#b38a4e", accent: "#7a2433", tint: "#f7ecec", tintInk: "#6e2230", ok: "#f1f5ef", okInk: "#35573c" },
+  },
+  terracotta: {
+    label: "Sand & terracotta",
+    t: { bg: "#faf5ee", card: "#fffdf9", field: "#fcf8f2", ink: "#2e211a", muted: "#78695f", line: "#eee2d4",
+         gold: "#bf9862", accent: "#9c4f34", tint: "#f8ece4", tintInk: "#86432b", ok: "#f1f5ef", okInk: "#35573c" },
+  },
 } satisfies Record<string, { label: string; t: Tokens }>;
 
 /** Font pairs: one Latin display face and one Arabic face, chosen together so Arabic is never an afterthought. */
@@ -41,7 +61,7 @@ export const FONT_PAIRS = {
   },
 } satisfies Record<string, { label: string; serif: string; weight: number; arabic: string; arabicWeight: number }>;
 
-export const ORNAMENTS = { rule: "Gold rule", arch: "Arch", none: "None" } as const;
+export const ORNAMENTS = { rule: "Gold rule", star: "Eight-point star", frame: "Double frame", arch: "Arch", none: "None" } as const;
 export const OPENINGS = { none: "None", bismillah: "Bismillah", custom: "Your own words" } as const;
 export const IMAGE_STYLES = { card: "Full card (your own designed card)", emblem: "Small emblem (monogram, logo or round photo)" } as const;
 export const VERSES = { none: "None", rum21: "Ar-Rum 30:21 (spouses, affection and mercy)", custom: "Your own verse or du'a" } as const;
@@ -87,6 +107,37 @@ export const DEFAULT_DESIGN: Design = {
   verse: "none",
   verseCustom: {},
 };
+
+/**
+ * Templates: ready-made looks (a palette, font pair and ornament) to start from. Choosing one changes
+ * only the look; the host's Wording, monogram and image stay.
+ */
+export const TEMPLATES = {
+  classic: { label: "Ivory Classic", blurb: "Timeless ivory and gold with a fine rule.", palette: "ivory", fonts: "classic", ornament: "rule" },
+  emerald: { label: "Emerald Arch", blurb: "Deep green under a gold arch.", palette: "emerald", fonts: "classic", ornament: "arch" },
+  midnight: { label: "Midnight Star", blurb: "Navy ink with an eight-point star.", palette: "midnight", fonts: "classic", ornament: "star" },
+  heritage: { label: "Burgundy Heritage", blurb: "Rich burgundy in a double frame.", palette: "burgundy", fonts: "classic", ornament: "frame" },
+  rose: { label: "Blush Modern", blurb: "Soft rose with slender modern letters.", palette: "blush", fonts: "modern", ornament: "frame" },
+  garden: { label: "Sage Garden", blurb: "Calm sage and cream, light and airy.", palette: "sage", fonts: "modern", ornament: "rule" },
+  desert: { label: "Desert Arch", blurb: "Warm sand and terracotta under an arch.", palette: "terracotta", fonts: "modern", ornament: "arch" },
+  minimal: { label: "Simply Ivory", blurb: "No ornament, just type and space.", palette: "ivory", fonts: "modern", ornament: "none" },
+} satisfies Record<string, { label: string; blurb: string; palette: Palette; fonts: FontPair; ornament: Ornament }>;
+
+export type Template = keyof typeof TEMPLATES;
+
+export const isTemplate = (v: unknown): v is Template => typeof v === "string" && Object.hasOwn(TEMPLATES, v);
+
+/** The Design with a Template's look; everything else (Wording, monogram, image, card) is kept. */
+export function applyTemplate(d: Design, key: Template): Design {
+  const { palette, fonts, ornament } = TEMPLATES[key];
+  return { ...d, palette, fonts, ornament };
+}
+
+/** The Template whose look this Design has, if any. */
+export function templateOf(d: Design): Template | null {
+  const hit = Object.entries(TEMPLATES).find(([, t]) => t.palette === d.palette && t.fonts === d.fonts && t.ornament === d.ornament);
+  return hit ? (hit[0] as Template) : null;
+}
 
 export const DESIGN_LIMITS = { monogram: 12, line: 300, verse: 600 } as const;
 

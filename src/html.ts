@@ -23,6 +23,8 @@ export const FONTS = `
 `;
 
 /** A thin gold rule with a diamond in the middle: the invitation's one ornament. */
+/** The "star" ornament: the rule with an eight-point star (two squares) at its centre. */
+export const ORNAMENT_STAR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='16'%3E%3Cg fill='none' stroke='%23000'%3E%3Cpath d='M0 8h54M78 8h54'/%3E%3Cpath d='M61 3h10v10H61z'/%3E%3Cpath d='M66 .9l7.1 7.1-7.1 7.1-7.1-7.1z'/%3E%3C/g%3E%3Ccircle cx='66' cy='8' r='1.6'/%3E%3C/svg%3E")`;
 export const ORNAMENT = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='14'%3E%3Cg fill='none' stroke='%23b8955a'%3E%3Cpath d='M0 7h54M78 7h54'/%3E%3Cpath d='M66 1.5l5.5 5.5-5.5 5.5-5.5-5.5z'/%3E%3C/g%3E%3Ccircle cx='66' cy='7' r='1.6' fill='%23b8955a'/%3E%3C/svg%3E")`;
 
 // Design tokens (shared with the admin) and the guest-facing styles: an ivory invitation card,
@@ -57,6 +59,9 @@ html[dir=rtl] :is(h1,h2){font-family:var(--serif-ar);font-weight:var(--serif-ar-
 .orn-arch .masthead{margin-top:16px;border:1px solid var(--gold);border-radius:min(320px,44vw) min(320px,44vw) 4px 4px;padding:clamp(76px,17vw,112px) clamp(20px,6vw,52px) clamp(40px,7vw,56px);position:relative}
 .orn-arch .masthead::before{width:14px;height:14px;margin-bottom:24px;-webkit-mask:none;mask:none;background:none;border:1px solid var(--gold);transform:rotate(45deg);margin-inline:auto}
 .orn-arch .masthead > :last-child{margin-bottom:0}
+.orn-star :is(.masthead,.gift)::before,.orn-star .masthead::after{height:16px;-webkit-mask-image:${ORNAMENT_STAR};mask-image:${ORNAMENT_STAR}}
+.orn-frame .masthead{margin-top:16px;border:1px solid var(--gold);outline:.5px solid var(--gold);outline-offset:-8px;border-radius:2px;padding:clamp(40px,8vw,56px) clamp(22px,6vw,52px)}
+.orn-frame .masthead > :last-child{margin-bottom:0}
 .masthead .art{display:block;margin:0 auto 28px;max-width:100%;height:auto}
 .masthead .art-card{width:100%;border-radius:4px;box-shadow:var(--shadow)}
 .masthead .art-emblem{max-height:160px;width:auto}

@@ -42,11 +42,15 @@ _Avoid_: Announcement, Change notice
 
 **Design**:
 How a Wedding's guest pages look and read: one Theme plus its Wording. Every Contact of the Wedding sees the same Design; only their name and Invitations differ.
-_Avoid_: Template, Skin, Layout
+_Avoid_: Skin, Layout
 
 **Theme**:
 The visual half of a Design: a palette, a font pair with Latin and Arabic faces, an ornament, and an optional monogram or image chosen from a small tested set.
-_Avoid_: Style, Look, Template
+_Avoid_: Style, Look
+
+**Template**:
+A ready-made Theme with a name, such as Emerald Arch, that a host picks as a starting point. Choosing a Template replaces the Theme's palette, font pair and ornament; the Wording, monogram and image stay.
+_Avoid_: Preset, Skin
 
 **Wording**:
 The written half of a Design, per language: the opening (such as Bismillah), the line naming who invites, the greeting, and an optional verse or du'a. Hosts start from presets and edit them.

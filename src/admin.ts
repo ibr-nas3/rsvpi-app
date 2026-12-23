@@ -26,7 +26,7 @@ import {
 import { catererCsv, filterGuests, seatChange, seatCount, type Guest } from "./admin-logic.ts";
 import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell } from "./admin-views.ts";
 import { CARD_JS } from "./card-script.ts";
-import { cardSpec, designFromForm, parseDesign, type Design } from "./design.ts";
+import { applyTemplate, cardSpec, designFromForm, isTemplate, parseDesign, TEMPLATES, type Design } from "./design.ts";
 import { MEDIA_MAX_BYTES, mediaKey, sniffImage } from "./media.ts";
 import { printPage, type PrintEvent, type PrintGuest } from "./print.ts";
 import type { I18nMap } from "./i18n.ts";
@@ -116,6 +116,7 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
     if (path === "/admin/design/image") return imagePost(ctx, request);
     if (path === "/admin/design/image/remove") return imageRemove(ctx);
     if (path === "/admin/design/card") return cardPost(ctx, request);
+    if (path === "/admin/design/template") return templatePost(ctx, await request.formData());
     if (path === "/admin/design/card/remove") return cardRemove(ctx);
     if (guest?.[2] === "contact") return contactPost(ctx, guest[1], await request.formData());
     if (guest?.[2] === "seats") return seatsPost(ctx, guest[1], await request.formData());
@@ -138,6 +139,7 @@ const FLASH: Record<string, string> = {
   image: "Image saved. Guests see it now.",
   "image-removed": "Image removed.",
   card: "Invite card saved. New link previews show it.",
+  template: "Template applied. Guests see it now. If your invite card is the link preview, press Update link preview below.",
   "card-removed": "Link previews no longer show the invite card.",
 };
 const flashText = (key: string | null) => (key ? FLASH[key] : undefined);
@@ -419,6 +421,15 @@ async function cardPost(ctx: Ctx, request: Request): Promise<Response> {
   return redirect("/admin/design?saved=card");
 }
 
+/** Switch to a Template's look, keeping the Wording, monogram and images. */
+async function templatePost(ctx: Ctx, form: FormData): Promise<Response> {
+  const key = form.get("template");
+  if (!isTemplate(key)) return new Response("Unknown template", { status: 422 });
+  const row = await weddingDesign(ctx.db, ctx.wedding.id);
+  await saveDesign(ctx.db, ctx.wedding.id, applyTemplate(parseDesign(row?.design), key), parseI18n(row?.greeting_i18n ?? null));
+  return redirect("/admin/design?saved=template");
+}
+
 async function cardRemove(ctx: Ctx): Promise<Response> {
   const previous = await setDesignImage(ctx.db, ctx.wedding.id, null, "card");
   if (previous && ctx.env.MEDIA) await ctx.env.MEDIA.delete(previous.key);
@@ -476,8 +487,10 @@ async function designPreview(ctx: Ctx, request: Request, url: URL): Promise<Resp
   const lang = uiLang(url, request.headers.get("accept-language"));
   const data = await previewData(ctx.db, ctx.wedding.id, lang === "ar" ? "اسم الضيف" : "Guest Name");
   if (!data) return htmlResponse(messagePage("Not found", "This wedding no longer exists."), 404);
+  const template = url.searchParams.get("template");
   const unsaved = url.searchParams.has("palette");
   const fromQuery = designFromForm(url.searchParams, languages, parseDesign(data.wedding.design));
+  if (isTemplate(template)) fromQuery.design = applyTemplate(parseDesign(data.wedding.design), template);
   if (unsaved) data.wedding.greeting_i18n = JSON.stringify(fromQuery.greeting);
   const base = new URL(url);
   base.searchParams.delete("lang");
@@ -489,9 +502,10 @@ async function designPreview(ctx: Ctx, request: Request, url: URL): Promise<Resp
     errors: {},
     saved: false,
     now: now(),
-    design: unsaved ? fromQuery.design : parseDesign(data.wedding.design),
+    design: unsaved || isTemplate(template) ? fromQuery.design : parseDesign(data.wedding.design),
     base: base.pathname + base.search,
   });
-  const banner = `<p class="note" role="note">Preview of ${unsaved ? "your unsaved" : "your saved"} Design with a made-up guest. Replies here aren't saved. <a href="/admin/design">Back to Design</a></p>`;
+  const what = isTemplate(template) ? `the ${TEMPLATES[template].label} template with your wording` : unsaved ? "your unsaved Design" : "your saved Design";
+  const banner = `<p class="note" role="note">Preview of ${what}, with a made-up guest. Replies here aren't saved. <a href="/admin/design">Back to Design</a></p>`;
   return htmlResponse(html.replace("<main>", `<main>${banner}`));
 }

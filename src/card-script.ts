@@ -29,6 +29,12 @@ export const CARD_JS = String.raw`"use strict";
   function rule(x, cx, y, s) {
     x.strokeStyle = d.colors.gold; x.lineWidth = 1.5 * s;
     x.beginPath(); x.moveTo(cx - 66 * s, y); x.lineTo(cx - 12 * s, y); x.moveTo(cx + 12 * s, y); x.lineTo(cx + 66 * s, y); x.stroke();
+    if (d.ornament === "star") {
+      var a = 7.5 * s, b = 5.3 * s;
+      x.strokeRect(cx - b, y - b, 2 * b, 2 * b);
+      x.beginPath(); x.moveTo(cx, y - a); x.lineTo(cx + a, y); x.lineTo(cx, y + a); x.lineTo(cx - a, y); x.closePath(); x.stroke();
+      return;
+    }
     x.beginPath(); x.moveTo(cx, y - 6 * s); x.lineTo(cx + 6 * s, y); x.lineTo(cx, y + 6 * s); x.lineTo(cx - 6 * s, y); x.closePath(); x.stroke();
   }
 
@@ -41,7 +47,10 @@ export const CARD_JS = String.raw`"use strict";
       var r = Math.min((w - 2 * m) / 2, h * 0.42);
       x.lineWidth = 1.5 * s;
       x.beginPath(); x.moveTo(m, h - m); x.lineTo(m, m + r); x.arc(cx, m + r, (w - 2 * m) / 2, Math.PI, 0); x.lineTo(w - m, h - m); x.closePath(); x.stroke();
-    } else if (d.ornament === "rule") {
+    } else if (d.ornament === "frame") {
+      x.lineWidth = 2 * s; x.strokeRect(m, m, w - 2 * m, h - 2 * m);
+      x.lineWidth = 0.75 * s; x.strokeRect(m + 12 * s, m + 12 * s, w - 2 * m - 24 * s, h - 2 * m - 24 * s);
+    } else if (d.ornament === "rule" || d.ornament === "star") {
       x.lineWidth = 1.5 * s; x.strokeRect(m, m, w - 2 * m, h - 2 * m);
       x.lineWidth = 0.75 * s; x.strokeRect(m + 9 * s, m + 9 * s, w - 2 * m - 18 * s, h - 2 * m - 18 * s);
     }

@@ -3,7 +3,7 @@
 
 import { encode } from "uqr";
 import { openingLine, themeCss, type Design } from "./design.ts";
-import { FONTS, ORNAMENT, esc } from "./html.ts";
+import { FONTS, ORNAMENT, ORNAMENT_STAR, esc } from "./html.ts";
 import { dir, pick, pickMap, t } from "./i18n.ts";
 
 export type PrintEvent = { name_i18n: string; starts_at: number; headcount_lock_at: number; venue_name: string | null; venue_address: string | null };
@@ -63,6 +63,9 @@ html,body{margin:0;background:#e9e6df;color:var(--ink);font:15px/1.5 Inter,syste
 .monogram{font-size:30px;color:var(--accent);letter-spacing:.12em;margin:0}
 .rule{width:132px;height:14px;margin:3mm auto 4mm;background:var(--gold);-webkit-mask:${ORNAMENT} center/contain no-repeat;mask:${ORNAMENT} center/contain no-repeat}
 .orn-none .rule{display:none}
+.orn-star .rule{height:16px;-webkit-mask-image:${ORNAMENT_STAR};mask-image:${ORNAMENT_STAR}}
+.orn-star .invite::after{inset:9mm;border-width:1px}
+.orn-frame .invite::before{border-width:1.5px}
 .salaam{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:0}
 [dir=rtl] .salaam{letter-spacing:0;font-size:15px}
 .name{font-size:32px;line-height:1.15;margin:1mm 0 3mm}

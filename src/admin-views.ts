@@ -2,8 +2,23 @@
 
 import type { AdminWedding, ContactDetail, EventRow, EventStats } from "./admin-db.ts";
 import { STATUS_FILTERS, type Guest, type GuestFilter } from "./admin-logic.ts";
-import { DESIGN_LIMITS, FONT_PAIRS, IMAGE_STYLES, ORNAMENTS, OPENINGS, PALETTES, VERSES, designField, type CardSpec, type Design } from "./design.ts";
-import { esc, layout } from "./html.ts";
+import {
+  DESIGN_LIMITS,
+  FONT_PAIRS,
+  IMAGE_STYLES,
+  ORNAMENTS,
+  OPENINGS,
+  PALETTES,
+  TEMPLATES,
+  VERSES,
+  applyTemplate,
+  designField,
+  templateOf,
+  themeCss,
+  type CardSpec,
+  type Design,
+} from "./design.ts";
+import { ORNAMENT, ORNAMENT_STAR, esc, layout } from "./html.ts";
 import { dir, languageName, pick, type I18nMap } from "./i18n.ts";
 import type { Errors, FormState } from "./rsvp.ts";
 import { rsvpForm } from "./views.ts";
@@ -90,6 +105,24 @@ input[type=file]{font:14px var(--sans);color:var(--ink)}
 .cards figure{margin:0}.cards canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:var(--field)}
 .cards figcaption{font-size:12px;color:var(--muted);margin-top:6px}
 form.inline{display:inline}button.linkish{background:none;border:0;padding:0;min-height:0;color:var(--accent);text-decoration:underline;font:inherit;width:auto;cursor:pointer}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;margin-top:12px}
+.tpl{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.tpl.in-use{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.tpl-face{background:var(--bg);margin:12px;padding:18px 10px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;color:var(--ink);background-clip:padding-box}
+.tpl-orn{display:block;width:88px;height:10px;background:var(--gold);-webkit-mask:${ORNAMENT} center/contain no-repeat;mask:${ORNAMENT} center/contain no-repeat}
+.tpl.orn-star .tpl-orn{height:11px;-webkit-mask-image:${ORNAMENT_STAR};mask-image:${ORNAMENT_STAR}}
+.tpl.orn-none .tpl-orn,.tpl.orn-arch .tpl-orn:last-child,.tpl.orn-frame .tpl-orn{display:none}
+.tpl.orn-arch .tpl-face{border:1px solid var(--gold);border-radius:120px 120px 3px 3px;padding-top:34px}
+.tpl.orn-frame .tpl-face{border:1px solid var(--gold);outline:.5px solid var(--gold);outline-offset:-5px}
+.tpl-mono{font-family:var(--serif);font-weight:var(--serif-weight);font-size:24px;letter-spacing:.1em;color:var(--accent)}
+.tpl-title{font-family:var(--serif);font-weight:var(--serif-weight);font-size:19px;line-height:1.1}
+.tpl-ar{font-family:var(--serif-ar);font-weight:var(--serif-ar-weight);font-size:17px;line-height:1.3}
+.tpl-meta{padding:0 14px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.tpl-meta h3{margin:0;font-size:15px;color:var(--ink);text-transform:none;letter-spacing:0}
+.tpl-meta p{margin:0;font-size:13px;color:var(--muted);flex:1}
+.tpl-actions{display:flex;align-items:center;gap:14px;margin-top:10px}
+.tpl-actions button{min-height:36px;padding:6px 16px;width:auto}.tpl-actions button:disabled{opacity:.45;cursor:default}
+.tpl-actions a{font-size:13px;color:var(--ink)}
 button.secondary{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .signin{max-width:420px;margin:0 auto;text-align:center}.signin .brand{margin-bottom:28px}.signin h1{font-size:24px;margin:0 0 8px}.signin p{color:var(--muted);margin:0}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 16px}}
@@ -402,7 +435,26 @@ export function designPage(s: Shell, o: DesignPageOpts, flash?: string): string 
     .map(([key, label]) => radio(designField.ornament, key, d.ornament, esc(label)))
     .join("");
 
-  const body = `<form method="post" action="/admin/design" class="design" novalidate>
+  // Template gallery: each tile is drawn with that Template's own colours, fonts and ornament.
+  const inUse = templateOf(d);
+  const sample = d.monogram || "A & S";
+  const tiles = Object.entries(TEMPLATES)
+    .map(([key, tpl]) => {
+      const look = applyTemplate(d, key as keyof typeof TEMPLATES);
+      return `<article class="tpl tpl-${key} orn-${tpl.ornament}${key === inUse ? " in-use" : ""}">
+<style>${themeCss(look, `.tpl-${key}`)}</style>
+<div class="tpl-face"><span class="tpl-orn"></span><span class="tpl-mono">${esc(sample)}</span><span class="tpl-title">Assalamu alaikum</span><span class="tpl-ar" lang="ar" dir="rtl">السلام عليكم</span><span class="tpl-orn"></span></div>
+<div class="tpl-meta"><h3>${esc(tpl.label)}${key === inUse ? ` <span class="chip">In use</span>` : ""}</h3><p>${esc(tpl.blurb)}</p>
+<div class="tpl-actions"><form method="post" action="/admin/design/template"><input type="hidden" name="template" value="${key}"><button type="submit"${key === inUse ? " disabled" : ""}>${key === inUse ? "Chosen" : "Use this"}</button></form>
+<a href="/admin/design/preview?template=${key}" target="_blank" rel="noopener">Preview</a></div></div>
+</article>`;
+    })
+    .join("");
+  const gallery = `<section class="card"><h2>Templates</h2>
+<p class="sub">Start from a ready-made look, then adjust anything below. Your wording, monogram and image stay when you switch.</p>
+<div class="tpls">${tiles}</div></section>`;
+
+  const body = `${gallery}<form method="post" action="/admin/design" class="design" novalidate>
 <section class="card"><h2>Theme</h2>
 <p class="sub">How every guest's page looks. All combinations are tested in English and Arabic.</p>
 <h3>Colours</h3><div class="opts">${palettes}</div>

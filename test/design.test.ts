@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEFAULT_DESIGN, cardSpec, designFromForm, openingLine, parseDesign, themeCss, verseLines } from "../src/design.ts";
+import { DEFAULT_DESIGN, TEMPLATES, applyTemplate, cardSpec, designFromForm, isTemplate, openingLine, parseDesign, templateOf, themeCss, verseLines } from "../src/design.ts";
 
 const form = (entries: Record<string, string>) => {
   const f = new FormData();
@@ -86,5 +86,30 @@ describe("cardSpec", () => {
     assert.equal(spec.monogram, "A & S");
     assert.ok(spec.opening);
     assert.equal(cardSpec(DEFAULT_DESIGN, "en", false, "Your invitation", "").headline, "Your invitation");
+  });
+});
+
+describe("Templates", () => {
+  it("change only the look, keeping Wording, monogram and images", () => {
+    const mine = { ...DEFAULT_DESIGN, monogram: "A & S", opening: "bismillah" as const, hosts: { en: { text: "Ahmad and Sara", status: "published" } } };
+    const next = applyTemplate(mine, "midnight");
+    assert.deepEqual([next.palette, next.fonts, next.ornament], ["midnight", "classic", "star"]);
+    assert.equal(next.monogram, "A & S");
+    assert.equal(next.opening, "bismillah");
+    assert.deepEqual(next.hosts, mine.hosts);
+  });
+
+  it("recognise the Template in use, and only real Template names", () => {
+    assert.equal(templateOf(applyTemplate(DEFAULT_DESIGN, "desert")), "desert");
+    assert.equal(templateOf({ ...DEFAULT_DESIGN, palette: "sage", fonts: "classic", ornament: "none" }), null);
+    assert.ok(isTemplate("rose"));
+    assert.ok(!isTemplate("toString") && !isTemplate("__proto__") && !isTemplate(undefined));
+  });
+
+  it("all survive a save and reload", () => {
+    for (const key of Object.keys(TEMPLATES) as Array<keyof typeof TEMPLATES>) {
+      const d = applyTemplate(DEFAULT_DESIGN, key);
+      assert.equal(templateOf(parseDesign(JSON.stringify(d))), key);
+    }
   });
 });
