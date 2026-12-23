@@ -93,3 +93,7 @@ On 2026-12-23 the migration was loaded into SQLite 3.54 and the following were e
 - partial Check-in, including an over-admission attempt correctly refused and a logged Door Exception
 - the purge, which keeps Events and `event_stats`
 - 13 invalid inserts, all rejected by constraints
+
+## Uploaded images (R2)
+
+A Design's image lives in the R2 bucket `rsvpi-media` (binding `MEDIA`) under `w/<wedding id>/<32 random chars>.<jpg|png|webp>`, and `wedding.design` holds its key. Keys are random, so they can't be guessed, and `/media/<key>` serves them on both Workers with `cache-control: private`. Uploads are JPEG, PNG or WebP up to 2 MB, typed from their bytes, never SVG. Replacing or removing an image deletes the old object. **Purging a Wedding must also delete everything under its `w/<wedding id>/` prefix.**

@@ -2,7 +2,7 @@
 
 import type { CatererSeat, Guest, GuestInvitation } from "./admin-logic.ts";
 import { loadForContact, type ContactRow, type PersonalData } from "./db.ts";
-import type { Design } from "./design.ts";
+import { parseDesign, type Design, type DesignImage } from "./design.ts";
 import type { I18nMap } from "./i18n.ts";
 import { token, uuidv7 } from "./ids.ts";
 import type { SeatRow } from "./rsvp.ts";
@@ -374,4 +374,13 @@ export async function previewData(db: D1Database, weddingId: string, guestName: 
     seats,
     updates: [],
   };
+}
+
+/** Point the Design at a new image (or none); returns the previous image so its object can be deleted. */
+export async function setDesignImage(db: D1Database, weddingId: string, image: DesignImage | null): Promise<DesignImage | null> {
+  const row = await weddingDesign(db, weddingId);
+  const design = parseDesign(row?.design);
+  const previous = design.image;
+  await db.prepare("UPDATE wedding SET design = ? WHERE id = ?").bind(JSON.stringify({ ...design, image }), weddingId).run();
+  return previous;
 }

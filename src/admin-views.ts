@@ -2,7 +2,7 @@
 
 import type { AdminWedding, ContactDetail, EventRow, EventStats } from "./admin-db.ts";
 import { STATUS_FILTERS, type Guest, type GuestFilter } from "./admin-logic.ts";
-import { DESIGN_LIMITS, FONT_PAIRS, ORNAMENTS, OPENINGS, PALETTES, VERSES, designField, type Design } from "./design.ts";
+import { DESIGN_LIMITS, FONT_PAIRS, IMAGE_STYLES, ORNAMENTS, OPENINGS, PALETTES, VERSES, designField, type Design } from "./design.ts";
 import { esc, layout } from "./html.ts";
 import { dir, languageName, pick, type I18nMap } from "./i18n.ts";
 import type { Errors, FormState } from "./rsvp.ts";
@@ -83,6 +83,9 @@ h3{font-size:15px;line-height:1.3;margin:0 0 14px}
 .swatch{display:flex;height:30px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}.swatch i{flex:1}
 .font-sample{font-size:26px;line-height:1.2;color:var(--ink)}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 10px}.actions button{width:auto}
+.current-image{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin:8px 0 16px}.current-image img{max-height:220px;max-width:100%;border-radius:6px;border:1px solid var(--line)}
+.upload{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.upload label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+input[type=file]{font:14px var(--sans);color:var(--ink)}
 button.secondary{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .signin{max-width:420px;margin:0 auto;text-align:center}.signin .brand{margin-bottom:28px}.signin h1{font-size:24px;margin:0 0 8px}.signin p{color:var(--muted);margin:0}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 16px}}
@@ -347,6 +350,8 @@ export type DesignPageOpts = {
   greeting: I18nMap;
   languages: string[];
   errors: Record<string, string>;
+  /** Whether image uploads are available (the R2 bucket is bound). */
+  uploads: boolean;
 };
 
 export function designPage(s: Shell, o: DesignPageOpts, flash?: string): string {
@@ -397,6 +402,7 @@ export function designPage(s: Shell, o: DesignPageOpts, flash?: string): string 
 <h3>Fonts</h3><div class="opts">${fonts}</div>
 <h3>Ornament</h3><div class="opts">${ornaments}</div>
 <div class="row"><label>Monogram <span class="muted">optional, e.g. A &amp; S</span><input type="text" name="${designField.monogram}" value="${esc(d.monogram)}" maxlength="${DESIGN_LIMITS.monogram}"></label></div>${err(designField.monogram)}
+${d.image ? `<h3>Image shows as</h3><div class="opts">${Object.entries(IMAGE_STYLES).map(([key, label]) => radio(designField.imageStyle, key, d.imageStyle, esc(label))).join("")}</div>` : ""}
 </section>
 
 <section class="card"><h2>Wording</h2>
@@ -416,5 +422,13 @@ ${perLang("Greeting", designField.greeting, o.greeting, 3)}
 </div>
 <p class="sub">Preview shows a made-up guest invited to every Event, with your unsaved changes. Guests see a change as soon as you save.</p>
 </form>`;
-  return shell(s, "Design", body, flash);
+  const image = `<section class="card"><h2>Image</h2>
+<p class="sub">Your own designed card, a photo, or a monogram image, shown at the top of every guest's page. JPEG, PNG or WebP, up to 2 MB.</p>
+${d.image ? `<div class="current-image"><img src="/media/${esc(d.image.key)}" alt="Current image"><form method="post" action="/admin/design/image/remove"><button type="submit" class="danger">Remove image</button></form></div>` : ""}
+${o.uploads
+    ? `<form method="post" action="/admin/design/image" enctype="multipart/form-data" class="upload"><label>${d.image ? "Replace with" : "Upload"}<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><button type="submit" class="inline-btn">Upload</button></form>${errors.image ? `<p class="err-text">${esc(errors.image)}</p>` : ""}`
+    : `<p class="note">Image uploads aren't switched on for this site yet.</p>`}
+</section>`;
+  // The upload is its own form (multipart), after the Theme/Wording form.
+  return shell(s, "Design", body + image, flash);
 }

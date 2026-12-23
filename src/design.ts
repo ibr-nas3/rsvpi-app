@@ -2,6 +2,7 @@
 // Pure code: parsing, presets and the CSS a Theme produces. Stored as JSON in wedding.design.
 
 import { pickMap, type I18nMap } from "./i18n.ts";
+import { isMediaKey } from "./media.ts";
 
 type Tokens = {
   bg: string; card: string; field: string; ink: string; muted: string; line: string;
@@ -42,6 +43,7 @@ export const FONT_PAIRS = {
 
 export const ORNAMENTS = { rule: "Gold rule", arch: "Arch", none: "None" } as const;
 export const OPENINGS = { none: "None", bismillah: "Bismillah", custom: "Your own words" } as const;
+export const IMAGE_STYLES = { card: "Full card (your own designed card)", emblem: "Small emblem (monogram, logo or round photo)" } as const;
 export const VERSES = { none: "None", rum21: "Ar-Rum 30:21 (spouses, affection and mercy)", custom: "Your own verse or du'a" } as const;
 
 export type Palette = keyof typeof PALETTES;
@@ -49,6 +51,8 @@ export type FontPair = keyof typeof FONT_PAIRS;
 export type Ornament = keyof typeof ORNAMENTS;
 export type Opening = keyof typeof OPENINGS;
 export type Verse = keyof typeof VERSES;
+export type ImageStyle = keyof typeof IMAGE_STYLES;
+export type DesignImage = { key: string; type: string };
 
 export type Design = {
   palette: Palette;
@@ -56,6 +60,9 @@ export type Design = {
   ornament: Ornament;
   /** Short text such as "A & S", drawn in the display face. Empty for none. */
   monogram: string;
+  /** An uploaded image (src/media.ts), shown at the top of the greeting; set by its own upload form. */
+  image: DesignImage | null;
+  imageStyle: ImageStyle;
   opening: Opening;
   openingCustom: I18nMap;
   /** The line naming who invites, e.g. "Together with their families, Ahmad and Sara invite you…". */
@@ -69,6 +76,8 @@ export const DEFAULT_DESIGN: Design = {
   fonts: "classic",
   ornament: "rule",
   monogram: "",
+  image: null,
+  imageStyle: "card",
   opening: "none",
   openingCustom: {},
   hosts: {},
@@ -101,6 +110,12 @@ function i18nMap(v: unknown): I18nMap {
   return out;
 }
 
+function parseImage(v: unknown): DesignImage | null {
+  if (!v || typeof v !== "object") return null;
+  const { key, type } = v as { key?: unknown; type?: unknown };
+  return typeof key === "string" && isMediaKey(key) && typeof type === "string" ? { key, type } : null;
+}
+
 /** A stored Design, tolerant of missing or unknown values (they fall back to the defaults). */
 export function parseDesign(json: string | null | undefined): Design {
   let v: Record<string, unknown> = {};
@@ -115,6 +130,8 @@ export function parseDesign(json: string | null | undefined): Design {
     fonts: oneOf(v.fonts, FONT_PAIRS, DEFAULT_DESIGN.fonts),
     ornament: oneOf(v.ornament, ORNAMENTS, DEFAULT_DESIGN.ornament),
     monogram: typeof v.monogram === "string" ? v.monogram.slice(0, DESIGN_LIMITS.monogram) : "",
+    image: parseImage(v.image),
+    imageStyle: oneOf(v.imageStyle, IMAGE_STYLES, DEFAULT_DESIGN.imageStyle),
     opening: oneOf(v.opening, OPENINGS, DEFAULT_DESIGN.opening),
     openingCustom: i18nMap(v.openingCustom),
     hosts: i18nMap(v.hosts),
@@ -128,16 +145,21 @@ type FormLike = { get(name: string): string | File | null };
 /** Field names on the Design page. Wording fields are per language: `hosts.en`, `greeting.ar`, ... */
 export const designField = {
   palette: "palette", fonts: "fonts", ornament: "ornament", monogram: "monogram", opening: "opening", verse: "verse",
+  imageStyle: "imageStyle",
   openingCustom: (l: string) => `opening.${l}`,
   hosts: (l: string) => `hosts.${l}`,
   greeting: (l: string) => `greeting.${l}`,
   verseCustom: (l: string) => `verse.${l}`,
 };
 
-/** Read the Design page (or the same fields from a preview URL). Over-long text is reported, not cut. */
+/**
+ * Read the Design page (or the same fields from a preview URL). Over-long text is reported, not cut.
+ * The image itself is not a form field: it comes from `current` (uploads have their own form).
+ */
 export function designFromForm(
   form: FormLike,
   languages: string[],
+  current: Design = DEFAULT_DESIGN,
 ): { design: Design; greeting: I18nMap; errors: Record<string, string> } {
   const text = (name: string) => {
     const v = form.get(name);
@@ -160,6 +182,8 @@ export function designFromForm(
     fonts: oneOf(text(designField.fonts), FONT_PAIRS, DEFAULT_DESIGN.fonts),
     ornament: oneOf(text(designField.ornament), ORNAMENTS, DEFAULT_DESIGN.ornament),
     monogram,
+    image: current.image,
+    imageStyle: oneOf(text(designField.imageStyle), IMAGE_STYLES, current.imageStyle),
     opening: oneOf(text(designField.opening), OPENINGS, DEFAULT_DESIGN.opening),
     openingCustom: map(designField.openingCustom, DESIGN_LIMITS.line),
     hosts: map(designField.hosts, DESIGN_LIMITS.line),

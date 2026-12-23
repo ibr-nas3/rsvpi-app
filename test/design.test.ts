@@ -62,3 +62,18 @@ describe("themeCss", () => {
     assert.match(css, /--serif:Italiana/);
   });
 });
+
+describe("Design image", () => {
+  const key = "w/w_placeholder/abcdefghijklmnopqrstuvwxyz012345.png";
+
+  it("keeps a valid stored image and drops a malformed key", () => {
+    assert.deepEqual(parseDesign(JSON.stringify({ image: { key, type: "image/png" } })).image, { key, type: "image/png" });
+    assert.equal(parseDesign(JSON.stringify({ image: { key: "../../etc/passwd", type: "image/png" } })).image, null);
+  });
+
+  it("keeps the current image when the Design page is saved (the upload has its own form)", () => {
+    const current = { ...DEFAULT_DESIGN, image: { key, type: "image/png" } };
+    assert.deepEqual(designFromForm(form({ palette: "blush", imageStyle: "emblem" }), ["en"], current).design.image, current.image);
+    assert.equal(designFromForm(form({ imageStyle: "emblem" }), ["en"], current).design.imageStyle, "emblem");
+  });
+});

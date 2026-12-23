@@ -57,6 +57,9 @@ html[dir=rtl] :is(h1,h2){font-family:var(--serif-ar);font-weight:var(--serif-ar-
 .orn-arch .masthead{margin-top:16px;border:1px solid var(--gold);border-radius:min(320px,44vw) min(320px,44vw) 4px 4px;padding:clamp(76px,17vw,112px) clamp(20px,6vw,52px) clamp(40px,7vw,56px);position:relative}
 .orn-arch .masthead::before{width:14px;height:14px;margin-bottom:24px;-webkit-mask:none;mask:none;background:none;border:1px solid var(--gold);transform:rotate(45deg);margin-inline:auto}
 .orn-arch .masthead > :last-child{margin-bottom:0}
+.masthead .art{display:block;margin:0 auto 28px;max-width:100%;height:auto}
+.masthead .art-card{width:100%;border-radius:4px;box-shadow:var(--shadow)}
+.masthead .art-emblem{max-height:160px;width:auto}
 .masthead .opening{font:400 clamp(22px,5vw,28px)/1.6 Amiri,var(--serif-ar);color:var(--accent);margin:0 auto 18px}
 .masthead .monogram{font:var(--serif-weight) clamp(34px,8vw,48px)/1 var(--serif);letter-spacing:.12em;color:var(--accent);margin:8px auto 28px}
 html[dir=rtl] .monogram{font-family:var(--serif)}
@@ -155,7 +158,7 @@ export const HEADERS = {
   "x-robots-tag": "noindex, nofollow",
   "x-content-type-options": "nosniff",
   "content-security-policy":
-    "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 
 export const htmlResponse = (body: string, status = 200) => new Response(body, { status, headers: HEADERS });

@@ -1,6 +1,7 @@
 import { handleAdmin } from "./admin.ts";
 import type { Env } from "./env.ts";
 import { homePage, htmlResponse, pageNotFound, uiLang } from "./html.ts";
+import { serveMedia } from "./media.ts";
 import { getPersonal, postPersonal } from "./personal.ts";
 
 const PERSONAL = /^\/i\/([A-Za-z0-9_-]{20,64})\/?$/;
@@ -18,6 +19,12 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return health(env);
+
+    // Design images, on both Workers (the admin's preview shows them too).
+    if (url.pathname.startsWith("/media/")) {
+      if (request.method !== "GET" && request.method !== "HEAD") return methodNotAllowed("GET, HEAD");
+      return serveMedia(env.MEDIA, url.pathname.slice("/media/".length), request.method === "HEAD");
+    }
 
     // The admin Worker (rsvpi-admin, behind Cloudflare Access) serves only /admin.
     if (env.ROLE === "admin") {

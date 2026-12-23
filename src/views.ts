@@ -61,6 +61,7 @@ export function personalPage(d: PersonalData, o: PageOpts): string {
   const verse = verseLines(design, lang, fb);
   const header = `<div class="hero"><div class="wrap">${langs}<header class="masthead">
 ${opening ? `<p class="opening" lang="${esc(opening.lang)}">${esc(opening.text)}</p>` : ""}
+${design.image ? `<img class="art art-${design.imageStyle}" src="/media/${esc(design.image.key)}" alt="${design.imageStyle === "card" ? L("cardAlt") : ""}" decoding="async">` : ""}
 ${design.monogram ? `<p class="monogram">${esc(design.monogram)}</p>` : ""}
 <h1>${L("greeting", { name: d.contact.display_name })}</h1>
 ${hosts ? `<p class="hosts">${multiline(hosts)}</p>` : ""}

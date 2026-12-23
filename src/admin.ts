@@ -15,6 +15,7 @@ import {
   previewData,
   rotateToken,
   saveDesign,
+  setDesignImage,
   updateContact,
   weddingDesign,
   weddingsFor,
@@ -24,6 +25,7 @@ import {
 import { catererCsv, filterGuests, seatChange, seatCount, type Guest } from "./admin-logic.ts";
 import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell } from "./admin-views.ts";
 import { designFromForm, parseDesign } from "./design.ts";
+import { MEDIA_MAX_BYTES, mediaKey, sniffImage } from "./media.ts";
 import type { I18nMap } from "./i18n.ts";
 import { personalPage } from "./views.ts";
 import { savePlan } from "./db.ts";
@@ -101,6 +103,8 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
   if (request.method === "POST") {
     if (path === "/admin/guests/new") return createGuestPost(ctx, await request.formData());
     if (path === "/admin/design") return designPost(ctx, await request.formData());
+    if (path === "/admin/design/image") return imagePost(ctx, request);
+    if (path === "/admin/design/image/remove") return imageRemove(ctx);
     if (guest?.[2] === "contact") return contactPost(ctx, guest[1], await request.formData());
     if (guest?.[2] === "seats") return seatsPost(ctx, guest[1], await request.formData());
     if (guest?.[2] === "rsvp") return rsvpPost(ctx, guest[1], await request.formData());
@@ -119,6 +123,8 @@ const FLASH: Record<string, string> = {
   rsvp: "Reply saved.",
   link: "Link replaced. The old link no longer works, so send the new one.",
   design: "Design saved. Guests see it now.",
+  image: "Image saved. Guests see it now.",
+  "image-removed": "Image removed.",
 };
 const flashText = (key: string | null) => (key ? FLASH[key] : undefined);
 
@@ -310,22 +316,59 @@ function parseI18n(json: string | null): I18nMap {
   }
 }
 
-async function designGet(ctx: Ctx, url: URL): Promise<Response> {
+async function designGet(ctx: Ctx, url: URL | null, errors: Record<string, string> = {}, status = 200): Promise<Response> {
   const row = await weddingDesign(ctx.db, ctx.wedding.id);
   return htmlResponse(
     designPage(
       ctx.shell("design"),
-      { design: parseDesign(row?.design), greeting: parseI18n(row?.greeting_i18n ?? null), languages: languagesOf(ctx.wedding), errors: {} },
-      flashText(url.searchParams.get("saved")),
+      {
+        design: parseDesign(row?.design),
+        greeting: parseI18n(row?.greeting_i18n ?? null),
+        languages: languagesOf(ctx.wedding),
+        errors,
+        uploads: Boolean(ctx.env.MEDIA),
+      },
+      url ? flashText(url.searchParams.get("saved")) : errors.image,
     ),
+    status,
   );
+}
+
+/** Upload the Design's image to R2. The type is read from the bytes; the old object is deleted. */
+async function imagePost(ctx: Ctx, request: Request): Promise<Response> {
+  const bucket = ctx.env.MEDIA;
+  if (!bucket) return designGet(ctx, null, { image: "Image uploads aren't switched on for this site yet." }, 503);
+  if (Number(request.headers.get("content-length") ?? 0) > MEDIA_MAX_BYTES + 64 * 1024) {
+    return designGet(ctx, null, { image: "That image is over 2 MB. Please use a smaller one." }, 413);
+  }
+  const file = (await request.formData()).get("image");
+  if (!(file instanceof File) || file.size === 0) return designGet(ctx, null, { image: "Choose an image to upload." }, 422);
+  if (file.size > MEDIA_MAX_BYTES) return designGet(ctx, null, { image: "That image is over 2 MB. Please use a smaller one." }, 413);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = sniffImage(bytes);
+  if (!type) return designGet(ctx, null, { image: "Use a JPEG, PNG or WebP image." }, 415);
+  const key = mediaKey(ctx.wedding.id, type);
+  await bucket.put(key, bytes, { httpMetadata: { contentType: type } });
+  const previous = await setDesignImage(ctx.db, ctx.wedding.id, { key, type });
+  if (previous) await bucket.delete(previous.key);
+  return redirect("/admin/design?saved=image");
+}
+
+async function imageRemove(ctx: Ctx): Promise<Response> {
+  const previous = await setDesignImage(ctx.db, ctx.wedding.id, null);
+  if (previous && ctx.env.MEDIA) await ctx.env.MEDIA.delete(previous.key);
+  return redirect("/admin/design?saved=image-removed");
 }
 
 async function designPost(ctx: Ctx, form: FormData): Promise<Response> {
   const languages = languagesOf(ctx.wedding);
-  const { design, greeting, errors } = designFromForm(form, languages);
+  const current = parseDesign((await weddingDesign(ctx.db, ctx.wedding.id))?.design);
+  const { design, greeting, errors } = designFromForm(form, languages, current);
   if (Object.keys(errors).length) {
-    return htmlResponse(designPage(ctx.shell("design"), { design, greeting, languages, errors }, "Some text is too long. See below."), 422);
+    return htmlResponse(
+      designPage(ctx.shell("design"), { design, greeting, languages, errors, uploads: Boolean(ctx.env.MEDIA) }, "Some text is too long. See below."),
+      422,
+    );
   }
   await saveDesign(ctx.db, ctx.wedding.id, design, greeting);
   return redirect("/admin/design?saved=design");
@@ -338,7 +381,7 @@ async function designPreview(ctx: Ctx, request: Request, url: URL): Promise<Resp
   const data = await previewData(ctx.db, ctx.wedding.id, lang === "ar" ? "اسم الضيف" : "Guest Name");
   if (!data) return htmlResponse(messagePage("Not found", "This wedding no longer exists."), 404);
   const unsaved = url.searchParams.has("palette");
-  const fromQuery = designFromForm(url.searchParams, languages);
+  const fromQuery = designFromForm(url.searchParams, languages, parseDesign(data.wedding.design));
   if (unsaved) data.wedding.greeting_i18n = JSON.stringify(fromQuery.greeting);
   const base = new URL(url);
   base.searchParams.delete("lang");
