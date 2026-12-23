@@ -58,7 +58,14 @@ try {
   const file = join(dir, "import.sql");
   writeFileSync(file, sql);
   console.error(`Importing ${guests.length} guests and ${config.events.length} events…`);
-  wrangler("d1", "execute", args.db, where, "--file", file, "--yes");
+  try {
+    wrangler("d1", "execute", args.db, where, "--file", file, "--yes");
+  } catch {
+    // Remote file imports occasionally fail transiently; the import is idempotent, so one retry is safe.
+    console.error("Import failed; retrying once in 5 seconds…");
+    execFileSync("sleep", ["5"]);
+    wrangler("d1", "execute", args.db, where, "--file", file, "--yes");
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true }); // the SQL holds personal data
 }
