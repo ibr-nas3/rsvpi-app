@@ -43,8 +43,8 @@ Reconfirmed 2026-12-23: v1 serves our own Wedding only. Other couples setting up
 
 - **Login anyone can sign up for** (email link or passkey). This replaces Cloudflare Access, which is a fixed list of up to 50 people.
 - **Setup screens** for a Wedding, its Occasions and Events (today a JSON file and the import command), and guest-list CSV upload in the browser.
-- **Legal and abuse:** a privacy policy and data-processing terms, since we'd hold other couples' guest data, and protection against signups that spam people over WhatsApp.
-- **Payments,** if we charge.
+- **Legal and abuse:** data-processing terms for couples, since we'd hold other couples' guest data, and protection against signups that spam people over WhatsApp. Guests already have a privacy page (`/privacy`) in every guest language.
+- **Payments,** if we charge: proposal in [pricing.md](pricing.md) (one-off per Wedding, priced by households, GBP/EUR/USD).
 
 ## Access
 
