@@ -37,6 +37,15 @@ Photo sharing · registry or in-app checkout · public landing page · seating c
 
 If time runs short, the bot is the first thing to slip; tap-to-send already covers what it does.
 
+## Later: self-serve for other couples
+
+Reconfirmed 2026-12-23: v1 serves our own Wedding only. Other couples setting up their own Weddings comes after it. The model is already multi-Wedding (each Wedding owns its data, and the admin is scoped by `wedding_admin`). What's missing:
+
+- **Login anyone can sign up for** (email link or passkey). This replaces Cloudflare Access, which is a fixed list of up to 50 people.
+- **Setup screens** for a Wedding, its Occasions and Events (today a JSON file and the import command), and guest-list CSV upload in the browser.
+- **Legal and abuse:** a privacy policy and data-processing terms, since we'd hold other couples' guest data, and protection against signups that spam people over WhatsApp.
+- **Payments,** if we charge.
+
 ## Access
 
 | Address | Who | Protected by |
