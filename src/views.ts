@@ -41,10 +41,10 @@ export function personalPage(d: PersonalData, o: PageOpts): string {
       : "";
 
   const greeting = pick(d.wedding.greeting_i18n, lang, fb);
-  const header = `<header class="band"><div class="wrap">${langs}
+  const header = `<div class="hero"><div class="wrap">${langs}<header class="arch">
 <h1>${L("greeting", { name: d.contact.display_name })}</h1>
 ${greeting ? `<p>${multiline(greeting)}</p>` : ""}
-<p>${L(d.invitations.length ? "intro" : "nothing")}</p></div></header>`;
+<p>${L(d.invitations.length ? "intro" : "nothing")}</p></header></div></div>`;
 
   const notes: string[] = [];
   if (o.saved) notes.push(`<p class="note" role="status">${L("saved")}</p>`);

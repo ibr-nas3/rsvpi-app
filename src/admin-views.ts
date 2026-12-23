@@ -8,46 +8,62 @@ import type { Errors, FormState } from "./rsvp.ts";
 import { rsvpForm } from "./views.ts";
 
 const ADMIN_CSS = `
-.band{padding-bottom:20px}
-.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;font:15px/1.4 system-ui,sans-serif}
-.top .who{color:#dfe8e3}
-.band h1{font-size:clamp(28px,5vw,38px);margin:12px 0 4px}
-nav.admin{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:14px;font:600 15px/1 system-ui,sans-serif}
-nav.admin a{color:var(--band-ink);padding:12px 0;text-decoration:none;border-bottom:3px solid transparent}
-nav.admin a[aria-current]{border-color:var(--gold)}
-main{max-width:1100px}
+.topbar{padding:20px max(4vw,16px) 4px}
+.topbar .wrap,main{max-width:1100px}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:14px;color:var(--muted)}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--ink);letter-spacing:.01em}
+.brand::before{content:"✦";color:var(--accent)}
+.who{padding:6px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.topbar h1{font-size:clamp(38px,6vw,58px);margin:22px 0 18px}
+nav.admin{display:flex;flex-wrap:wrap;gap:2px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--line);width:fit-content;max-width:100%;box-shadow:var(--shadow)}
+nav.admin a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;padding:9px 16px;border-radius:999px}
+nav.admin a[aria-current]{background:var(--ink);color:var(--bg)}
+@media (hover:hover){nav.admin a:not([aria-current]):hover{color:var(--ink);background:var(--bg)}}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
-.big{font:500 44px/1 system-ui,sans-serif;margin:8px 0 2px}
-.sub{color:var(--muted);font:15px/1.5 system-ui,sans-serif;margin:0}
-.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin:14px 0 6px}
-.bar span{display:block;height:100%}.bar .c{background:var(--accent)}.bar .u{background:var(--gold)}
-.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font:14px/1.4 system-ui,sans-serif;color:var(--muted)}
-.dot{display:inline-block;width:10px;height:10px;border-radius:5px;margin-inline-end:6px;vertical-align:baseline}
-.warn{color:var(--err);font:600 14px/1.4 system-ui,sans-serif;margin:8px 0 0}
-.rollup{font:15px/1.5 system-ui,sans-serif;margin:0 0 20px;padding:12px 16px;border-radius:10px;background:var(--ok)}
-form.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 16px}
-form.filters label{display:grid;gap:4px;font:14px/1.4 system-ui,sans-serif;color:var(--muted);flex:1 1 160px}
-select,input[type=tel],input[type=search],input[type=number]{font:16px/1.4 system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;min-height:44px}
-form.filters button,.inline-btn{width:auto;padding:12px 20px;min-height:44px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font:15px/1.4 system-ui,sans-serif}
-th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--muted);font-weight:600}
-td a{font-weight:600}
-.chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:13px;white-space:nowrap;background:var(--line)}
-.chip.responded{background:var(--ok)}.chip.declined{background:transparent;border:1px solid var(--line);color:var(--muted)}
-.chip.pending{background:light-dark(#fbf1dc,#3a2f14)}.chip.reconfirm{background:transparent;border:1px solid var(--err);color:var(--err)}
+.grid .card{margin:0}
+.grid{margin-bottom:20px}
+.card h2{font-size:clamp(28px,4vw,34px)}
+.big{font:400 80px/.9 var(--serif);margin:18px 0 6px;letter-spacing:-.03em}
+.sub{color:var(--muted);font-size:14px;margin:0}
+.bar{display:flex;gap:3px;height:10px;border-radius:999px;overflow:hidden;background:var(--line);margin:18px 0 10px}
+.bar span{display:block;height:100%;border-radius:999px}.bar .c{background:var(--accent)}.bar .u{background:var(--sun)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px}
+.dot.c{background:var(--accent)}.dot.u{background:var(--sun)}
+.foot{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.warn{color:var(--err);font-weight:600;font-size:14px;margin:10px 0 0}
+.rollup{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:15px;margin:0 0 20px;padding:14px 20px;border-radius:18px;background:radial-gradient(60% 140% at 0% 0%,var(--g1),transparent 70%),var(--card);border:1px solid var(--line)}
+form.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 16px;padding:16px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+form.filters label{display:grid;gap:6px;font-size:13px;font-weight:500;color:var(--muted);flex:1 1 160px}
+select,input[type=tel],input[type=search],input[type=number]{font:16px/1.4 var(--sans);color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;width:100%;min-height:46px}
+select:focus,input[type=tel]:focus,input[type=search]:focus,input[type=number]:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 4px var(--tint)}
+button{font-size:15px;padding:14px 24px;min-height:48px}
+form.filters button,.inline-btn{width:auto;min-height:46px;padding:12px 22px;box-shadow:none}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+.card .scroll{border:0;box-shadow:none;border-radius:0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+@media (hover:hover){tbody tr:hover td{background:light-dark(#fdf9f5,#221d1b)}}
+td a{font-weight:600;color:var(--ink);text-decoration-color:var(--line);text-decoration-thickness:2px}
+@media (hover:hover){td a:hover{text-decoration-color:var(--accent)}}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--line)}
+.chip.responded{background:var(--ok);color:var(--ok-ink)}
+.chip.pending{background:light-dark(#fff4d6,#3a2f14);color:light-dark(#8a5a00,#f6c35b)}
+.chip.declined{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.chip.reconfirm{background:transparent;border:1px solid var(--err);color:var(--err)}
 .muted{color:var(--muted)}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
-.row label,.stack-form label{display:grid;gap:4px;font:15px/1.4 system-ui,sans-serif;color:var(--muted)}
+.row label,.stack-form label{display:grid;gap:6px;font-size:14px;color:var(--muted)}
 .stack-form{display:grid;gap:14px}
-.seats-table input{max-width:90px}
-.links{display:grid;gap:10px;font:15px/1.4 system-ui,sans-serif}
-.links input{font:14px/1.4 ui-monospace,monospace}
-.danger{background:transparent;color:var(--err);border:2px solid var(--err)}
-textarea.copy{font:13px/1.5 ui-monospace,monospace;min-height:160px}
-h3{font:600 18px/1.3 system-ui,sans-serif;margin:0 0 12px}
-@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{border:0;padding:3px 0}}
+.seats-table input{max-width:96px}
+.links{display:grid;gap:10px;font-size:15px}
+.links input{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+.danger{background:transparent;color:var(--err);border:1.5px solid var(--err);box-shadow:none;width:auto}
+textarea.copy{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:160px}
+h3{font:600 17px/1.3 var(--sans);margin:0 0 14px}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 16px}}
 `;
 
 export type Shell = { email: string; wedding: AdminWedding; weddings: AdminWedding[]; active: string };
@@ -80,8 +96,8 @@ export function shell(s: Shell, title: string, body: string, flash?: string): st
   return layout(
     "en",
     `${title} · Admin`,
-    `<header class="band"><div class="wrap" style="max-width:1100px">
-<div class="top"><span>Admin</span><span class="who">Signed in as ${esc(s.email)}</span></div>
+    `<header class="topbar"><div class="wrap">
+<div class="top"><span class="brand">rsvpi admin</span><span class="who">${esc(s.email)}</span></div>
 <h1>${esc(s.wedding.name)}</h1>
 <nav class="admin" aria-label="Admin">${links}</nav></div></header>
 <main>${flash ? `<p class="note" role="status">${esc(flash)}</p>` : ""}${body}</main>`,
@@ -90,7 +106,7 @@ export function shell(s: Shell, title: string, body: string, flash?: string): st
 }
 
 export function messagePage(title: string, text: string): string {
-  return layout("en", title, `<header class="band"><div class="wrap"><h1>${esc(title)}</h1><p>${esc(text)}</p></div></header>`, ADMIN_CSS);
+  return layout("en", title, `<div class="hero solo"><div class="wrap"><header class="arch"><h1>${esc(title)}</h1><p>${esc(text)}</p></header></div></div>`, ADMIN_CSS);
 }
 
 // ---------------------------------------------------------------------------
@@ -110,9 +126,9 @@ export function overviewPage(s: Shell, stats: EventStats[], now: number): string
 <p class="sub">confirmed (${e.confirmed_adults} adults, ${e.confirmed_children} children)${e.capacity ? ` of ${e.capacity} capacity` : ""}</p>
 <div class="bar" role="img" aria-label="${e.confirmed} confirmed, ${e.unanswered} awaiting reply${e.capacity ? `, capacity ${e.capacity}` : ""}">
 <span class="c" style="width:${pct(e.confirmed, scale)}%"></span><span class="u" style="width:${pct(e.unanswered, scale)}%"></span></div>
-<div class="legend"><span><i class="dot" style="background:var(--accent)"></i>${e.confirmed} confirmed</span><span><i class="dot" style="background:var(--gold)"></i>${e.unanswered} Seats awaiting reply</span></div>
+<div class="legend"><span><i class="dot c"></i>${e.confirmed} confirmed</span><span><i class="dot u"></i>${e.unanswered} Seats awaiting reply</span></div>
 ${over ? `<p class="warn">${e.allocated} Seats allocated, over the capacity of ${e.capacity}.</p>` : ""}
-<p class="sub" style="margin-top:12px">${e.invitations} invitations · <a href="/admin/guests?event=${esc(e.id)}&amp;status=pending">${e.pending} not answered</a> · ${e.declined} declined · ${e.dietary} with dietary notes</p>
+<p class="sub foot">${e.invitations} invitations · <a href="/admin/guests?event=${esc(e.id)}&amp;status=pending">${e.pending} not answered</a> · ${e.declined} declined · ${e.dietary} with dietary notes</p>
 </section>`;
   });
 
