@@ -40,6 +40,10 @@ const en = {
   gift: "Send a gift",
   notFoundTitle: "Link not found",
   notFoundBody: "This invitation link isn't valid. Please check the link you were sent, or contact the hosts.",
+  welcomeTitle: "Welcome",
+  welcomeBody: "This site is for invited guests. Please open the personal link you were sent.",
+  welcomeHint: "Can't find your link? Ask the person who invited you to send it again.",
+  pageNotFoundTitle: "Page not found",
 };
 
 type Key = keyof typeof en;
@@ -83,6 +87,10 @@ const ar: Record<Key, string> = {
   gift: "إرسال هدية",
   notFoundTitle: "الرابط غير صالح",
   notFoundBody: "رابط الدعوة هذا غير صالح. يرجى التحقق من الرابط المرسل إليكم أو التواصل مع أهل الدعوة.",
+  welcomeTitle: "أهلًا وسهلًا",
+  welcomeBody: "هذا الموقع مخصص للضيوف المدعوين. يرجى فتح الرابط الشخصي الذي أُرسل إليكم.",
+  welcomeHint: "لم تجدوا الرابط؟ اطلبوا ممن دعاكم إعادة إرساله.",
+  pageNotFoundTitle: "الصفحة غير موجودة",
 };
 
 const dictionaries: Record<string, Record<Key, string>> = { en, ar };

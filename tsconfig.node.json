@@ -12,5 +12,5 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["scripts", "test", "src/rsvp.ts", "src/i18n.ts"]
+  "include": ["scripts", "test", "src/rsvp.ts", "src/i18n.ts", "src/html.ts"]
 }

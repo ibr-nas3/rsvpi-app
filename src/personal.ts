@@ -2,26 +2,12 @@
 
 import { loadPersonal, savePlan, type PersonalData } from "./db.ts";
 import { formStateFromDb, formStateFromSubmission, plan, type Errors, type FormState } from "./rsvp.ts";
-import { notFoundPage, personalPage } from "./views.ts";
+import { htmlResponse as html, notFoundPage, uiLang } from "./html.ts";
+import { personalPage } from "./views.ts";
 
 export interface Env {
   DB: D1Database;
 }
-
-const UI_LANGS = new Set(["en", "ar"]);
-
-// Personal Links are bearer secrets: never cache them, never leak them in a Referer, keep them out of search engines.
-const HEADERS = {
-  "content-type": "text/html; charset=utf-8",
-  "cache-control": "no-store",
-  "referrer-policy": "no-referrer",
-  "x-robots-tag": "noindex, nofollow",
-  "x-content-type-options": "nosniff",
-  "content-security-policy":
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-};
-
-const html = (body: string, status = 200) => new Response(body, { status, headers: HEADERS });
 
 function languagesOf(d: PersonalData): string[] {
   try {
@@ -41,9 +27,8 @@ function chooseLang(d: PersonalData, url: URL, languages: string[]): string {
   return d.wedding.default_lang;
 }
 
-function notFound(url: URL): Response {
-  const asked = url.searchParams.get("lang") ?? "en";
-  return html(notFoundPage(UI_LANGS.has(asked) ? asked : "en"), 404);
+function notFound(url: URL, request: Request): Response {
+  return html(notFoundPage(uiLang(url, request.headers.get("accept-language")), url.pathname), 404);
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -65,15 +50,15 @@ function render(d: PersonalData, url: URL, token: string, state: FormState, erro
   );
 }
 
-export async function getPersonal(env: Env, token: string, url: URL): Promise<Response> {
+export async function getPersonal(env: Env, token: string, request: Request, url: URL): Promise<Response> {
   const d = await loadPersonal(env.DB, token);
-  if (!d) return notFound(url);
+  if (!d) return notFound(url, request);
   return render(d, url, token, formStateFromDb(d.invitations, d.seats), {}, 200);
 }
 
 export async function postPersonal(env: Env, token: string, request: Request, url: URL): Promise<Response> {
   const d = await loadPersonal(env.DB, token);
-  if (!d) return notFound(url);
+  if (!d) return notFound(url, request);
 
   const type = request.headers.get("content-type") ?? "";
   if (!type.startsWith("application/x-www-form-urlencoded") && !type.startsWith("multipart/form-data")) {
