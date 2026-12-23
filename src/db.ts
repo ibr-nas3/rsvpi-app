@@ -11,6 +11,8 @@ export type WeddingRow = {
   gift_enabled: number;
   gift_text_i18n: string | null;
   gift_url: string | null;
+  /** JSON Design (src/design.ts); null means the default Theme and no extra Wording. */
+  design: string | null;
 };
 
 export type ContactRow = { id: string; wedding_id: string; display_name: string; preferred_lang: string };
@@ -59,7 +61,7 @@ export async function loadForContact(db: D1Database, contact: ContactRow): Promi
   const [wedding, invitations, seats, updates] = await db.batch([
     db
       .prepare(
-        `SELECT id, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url
+        `SELECT id, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, design
            FROM wedding WHERE id = ? AND purged_at IS NULL`,
       )
       .bind(contact.wedding_id),

@@ -1,0 +1,203 @@
+// A Wedding's Design (GLOSSARY.md): a Theme (palette, font pair, ornament, monogram) plus its Wording.
+// Pure code: parsing, presets and the CSS a Theme produces. Stored as JSON in wedding.design.
+
+import { pickMap, type I18nMap } from "./i18n.ts";
+
+type Tokens = {
+  bg: string; card: string; field: string; ink: string; muted: string; line: string;
+  gold: string; accent: string; tint: string; tintInk: string; ok: string; okInk: string;
+};
+
+export const PALETTES = {
+  ivory: {
+    label: "Ivory & gold",
+    t: { bg: "#fdfcf9", card: "#ffffff", field: "#fdfcf9", ink: "#14120f", muted: "#6f6a62", line: "#e9e3d8",
+         gold: "#b8955a", accent: "#86663a", tint: "#f8f3ea", tintInk: "#6e5228", ok: "#f1f5ef", okInk: "#35573c" },
+  },
+  emerald: {
+    label: "Emerald & gold",
+    t: { bg: "#f5f2ea", card: "#fffdf8", field: "#fbf8f1", ink: "#0f2e25", muted: "#5b6b63", line: "#e2dccd",
+         gold: "#b08d4f", accent: "#1f5a45", tint: "#ecf1ea", tintInk: "#1f4a39", ok: "#e9f1ea", okInk: "#24503a" },
+  },
+  blush: {
+    label: "Blush & rose",
+    t: { bg: "#fcf7f5", card: "#ffffff", field: "#fdf9f8", ink: "#2b1d20", muted: "#7a6a6d", line: "#efe2e0",
+         gold: "#b07d86", accent: "#8c5160", tint: "#f8ecee", tintInk: "#7a4352", ok: "#f1f5ef", okInk: "#35573c" },
+  },
+} satisfies Record<string, { label: string; t: Tokens }>;
+
+/** Font pairs: one Latin display face and one Arabic face, chosen together so Arabic is never an afterthought. */
+export const FONT_PAIRS = {
+  classic: {
+    label: "Classic (Cormorant Garamond + Amiri)",
+    serif: `"Cormorant Garamond",Amiri,Georgia,"Times New Roman",serif`, weight: 500,
+    arabic: `Amiri,"Cormorant Garamond",Georgia,serif`, arabicWeight: 700,
+  },
+  modern: {
+    label: "Modern (Italiana + Reem Kufi)",
+    serif: `Italiana,"Reem Kufi",Georgia,serif`, weight: 400,
+    arabic: `"Reem Kufi",Italiana,system-ui,sans-serif`, arabicWeight: 600,
+  },
+} satisfies Record<string, { label: string; serif: string; weight: number; arabic: string; arabicWeight: number }>;
+
+export const ORNAMENTS = { rule: "Gold rule", arch: "Arch", none: "None" } as const;
+export const OPENINGS = { none: "None", bismillah: "Bismillah", custom: "Your own words" } as const;
+export const VERSES = { none: "None", rum21: "Ar-Rum 30:21 (spouses, affection and mercy)", custom: "Your own verse or du'a" } as const;
+
+export type Palette = keyof typeof PALETTES;
+export type FontPair = keyof typeof FONT_PAIRS;
+export type Ornament = keyof typeof ORNAMENTS;
+export type Opening = keyof typeof OPENINGS;
+export type Verse = keyof typeof VERSES;
+
+export type Design = {
+  palette: Palette;
+  fonts: FontPair;
+  ornament: Ornament;
+  /** Short text such as "A & S", drawn in the display face. Empty for none. */
+  monogram: string;
+  opening: Opening;
+  openingCustom: I18nMap;
+  /** The line naming who invites, e.g. "Together with their families, Ahmad and Sara invite you…". */
+  hosts: I18nMap;
+  verse: Verse;
+  verseCustom: I18nMap;
+};
+
+export const DEFAULT_DESIGN: Design = {
+  palette: "ivory",
+  fonts: "classic",
+  ornament: "rule",
+  monogram: "",
+  opening: "none",
+  openingCustom: {},
+  hosts: {},
+  verse: "none",
+  verseCustom: {},
+};
+
+export const DESIGN_LIMITS = { monogram: 12, line: 300, verse: 600 } as const;
+
+const BISMILLAH = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
+const RUM_21 = {
+  ar: { text: "وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً", cite: "سورة الروم، ٢١" },
+  en: {
+    text: "And of His signs is that He created for you from yourselves mates that you may find tranquillity in them; and He placed between you affection and mercy.",
+    cite: "Qur'an, Ar-Rum 30:21",
+  },
+};
+
+const oneOf = <T extends string>(v: unknown, options: Record<T, unknown>, fallback: T): T =>
+  typeof v === "string" && Object.hasOwn(options, v) ? (v as T) : fallback;
+
+function i18nMap(v: unknown): I18nMap {
+  if (!v || typeof v !== "object") return {};
+  const out: I18nMap = {};
+  for (const [lang, e] of Object.entries(v as Record<string, unknown>)) {
+    if (e && typeof e === "object" && typeof (e as { text?: unknown }).text === "string") {
+      out[lang] = { text: (e as { text: string }).text, status: (e as { status?: string }).status ?? "published" };
+    }
+  }
+  return out;
+}
+
+/** A stored Design, tolerant of missing or unknown values (they fall back to the defaults). */
+export function parseDesign(json: string | null | undefined): Design {
+  let v: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = json ? JSON.parse(json) : {};
+    if (parsed && typeof parsed === "object") v = parsed as Record<string, unknown>;
+  } catch {
+    /* default */
+  }
+  return {
+    palette: oneOf(v.palette, PALETTES, DEFAULT_DESIGN.palette),
+    fonts: oneOf(v.fonts, FONT_PAIRS, DEFAULT_DESIGN.fonts),
+    ornament: oneOf(v.ornament, ORNAMENTS, DEFAULT_DESIGN.ornament),
+    monogram: typeof v.monogram === "string" ? v.monogram.slice(0, DESIGN_LIMITS.monogram) : "",
+    opening: oneOf(v.opening, OPENINGS, DEFAULT_DESIGN.opening),
+    openingCustom: i18nMap(v.openingCustom),
+    hosts: i18nMap(v.hosts),
+    verse: oneOf(v.verse, VERSES, DEFAULT_DESIGN.verse),
+    verseCustom: i18nMap(v.verseCustom),
+  };
+}
+
+type FormLike = { get(name: string): string | File | null };
+
+/** Field names on the Design page. Wording fields are per language: `hosts.en`, `greeting.ar`, ... */
+export const designField = {
+  palette: "palette", fonts: "fonts", ornament: "ornament", monogram: "monogram", opening: "opening", verse: "verse",
+  openingCustom: (l: string) => `opening.${l}`,
+  hosts: (l: string) => `hosts.${l}`,
+  greeting: (l: string) => `greeting.${l}`,
+  verseCustom: (l: string) => `verse.${l}`,
+};
+
+/** Read the Design page (or the same fields from a preview URL). Over-long text is reported, not cut. */
+export function designFromForm(
+  form: FormLike,
+  languages: string[],
+): { design: Design; greeting: I18nMap; errors: Record<string, string> } {
+  const text = (name: string) => {
+    const v = form.get(name);
+    return typeof v === "string" ? v.trim() : "";
+  };
+  const errors: Record<string, string> = {};
+  const map = (field: (l: string) => string, max: number): I18nMap => {
+    const out: I18nMap = {};
+    for (const l of languages) {
+      const v = text(field(l));
+      if (v.length > max) errors[field(l)] = `Keep this under ${max} characters.`;
+      if (v) out[l] = { text: v, status: "published" };
+    }
+    return out;
+  };
+  const monogram = text(designField.monogram);
+  if (monogram.length > DESIGN_LIMITS.monogram) errors[designField.monogram] = `Keep the monogram under ${DESIGN_LIMITS.monogram} characters.`;
+  const design: Design = {
+    palette: oneOf(text(designField.palette), PALETTES, DEFAULT_DESIGN.palette),
+    fonts: oneOf(text(designField.fonts), FONT_PAIRS, DEFAULT_DESIGN.fonts),
+    ornament: oneOf(text(designField.ornament), ORNAMENTS, DEFAULT_DESIGN.ornament),
+    monogram,
+    opening: oneOf(text(designField.opening), OPENINGS, DEFAULT_DESIGN.opening),
+    openingCustom: map(designField.openingCustom, DESIGN_LIMITS.line),
+    hosts: map(designField.hosts, DESIGN_LIMITS.line),
+    verse: oneOf(text(designField.verse), VERSES, DEFAULT_DESIGN.verse),
+    verseCustom: map(designField.verseCustom, DESIGN_LIMITS.verse),
+  };
+  return { design, greeting: map(designField.greeting, DESIGN_LIMITS.verse), errors };
+}
+
+/** The opening line, e.g. the Bismillah (always in Arabic, as on printed cards). */
+export function openingLine(d: Design, lang: string, fallback: string): { text: string; lang: string } | null {
+  if (d.opening === "bismillah") return { text: BISMILLAH, lang: "ar" };
+  if (d.opening === "custom") {
+    const text = pickMap(d.openingCustom, lang, fallback);
+    return text ? { text, lang } : null;
+  }
+  return null;
+}
+
+/** The verse or du'a: the Ar-Rum 30:21 preset in Arabic, with an English meaning on non-Arabic pages. */
+export function verseLines(d: Design, lang: string, fallback: string): Array<{ text: string; cite?: string; lang: string }> {
+  if (d.verse === "rum21") {
+    const lines: Array<{ text: string; cite?: string; lang: string }> = [{ ...RUM_21.ar, lang: "ar" }];
+    if (lang !== "ar") lines.push({ ...RUM_21.en, lang: "en" });
+    return lines;
+  }
+  if (d.verse === "custom") {
+    const text = pickMap(d.verseCustom, lang, fallback);
+    return text ? [{ text, lang }] : [];
+  }
+  return [];
+}
+
+/** CSS custom properties for a Theme, applied at `scope` (`:root` on guest pages). */
+export function themeCss(d: Design, scope = ":root"): string {
+  const p = PALETTES[d.palette].t;
+  const f = FONT_PAIRS[d.fonts];
+  return `${scope}{--bg:${p.bg};--card:${p.card};--field:${p.field};--ink:${p.ink};--muted:${p.muted};--line:${p.line};` +
+    `--gold:${p.gold};--accent:${p.accent};--tint:${p.tint};--tint-ink:${p.tintInk};--ok:${p.ok};--ok-ink:${p.okInk};` +
+    `--serif:${f.serif};--serif-weight:${f.weight};--serif-ar:${f.arabic};--serif-ar-weight:${f.arabicWeight}}`;
+}

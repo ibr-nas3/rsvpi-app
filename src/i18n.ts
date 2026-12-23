@@ -120,7 +120,15 @@ export function languageName(code: string): string {
   }
 }
 
-type I18nEntry = { text?: string; status?: string };
+export type I18nEntry = { text?: string; status?: string };
+export type I18nMap = Record<string, I18nEntry>;
+
+/** Like pick(), for a map that's already parsed (e.g. Wording inside a Design). */
+export function pickMap(map: I18nMap | null | undefined, lang: string, fallback: string): string | null {
+  if (!map) return null;
+  const ok = (e?: I18nEntry) => (e && e.status === "published" && e.text ? e.text : null);
+  return ok(map[lang]) ?? ok(map[fallback]) ?? Object.values(map).map(ok).find((x) => x) ?? null;
+}
 
 /** Published host text in `lang`, else in the Wedding's default language, else any published text. */
 export function pick(json: string | null | undefined, lang: string, fallback: string): string | null {

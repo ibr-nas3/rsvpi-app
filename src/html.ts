@@ -13,6 +13,9 @@ const FONTS = `
 @font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Cormorant Garamond";font-style:italic;font-weight:500;font-display:swap;src:url(/fonts/cormorant-garamond-latin-500-italic.woff2) format("woff2")}
 @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:Italiana;font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/italiana-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Reem Kufi";font-weight:400;font-display:swap;src:url(/fonts/reem-kufi-arabic-400-normal.woff2) format("woff2");unicode-range:${ARABIC}}
+@font-face{font-family:"Reem Kufi";font-weight:600;font-display:swap;src:url(/fonts/reem-kufi-arabic-600-normal.woff2) format("woff2");unicode-range:${ARABIC}}
 @font-face{font-family:Amiri;font-weight:400;font-display:swap;src:url(/fonts/amiri-arabic-400-normal.woff2) format("woff2");unicode-range:${ARABIC}}
 @font-face{font-family:Amiri;font-weight:700;font-display:swap;src:url(/fonts/amiri-arabic-700-normal.woff2) format("woff2");unicode-range:${ARABIC}}
 @font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;font-display:swap;src:url(/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format("woff2");unicode-range:${ARABIC}}
@@ -30,7 +33,7 @@ const CSS = `${FONTS}
 --ink:light-dark(#14120f,#f4efe6);--muted:light-dark(#6f6a62,#a9a397);--line:light-dark(#e9e3d8,#2b2822);
 --gold:light-dark(#b8955a,#c9ad7a);--accent:light-dark(#86663a,#d2b77f);--tint:light-dark(#f8f3ea,#221e17);--tint-ink:light-dark(#6e5228,#e3cfa3);
 --ok:light-dark(#f1f5ef,#18201a);--ok-ink:light-dark(#35573c,#a9cfae);--err:light-dark(#a3261c,#ff8a80);--err-bg:light-dark(#fbefed,#33191a);
---serif:"Cormorant Garamond",Amiri,Georgia,"Times New Roman",serif;
+--serif:"Cormorant Garamond",Amiri,Georgia,"Times New Roman",serif;--serif-weight:500;--serif-ar:Amiri,"Cormorant Garamond",Georgia,serif;--serif-ar-weight:700;
 --sans:Inter,"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --shadow:0 1px 2px rgb(20 18 15/.03),0 28px 56px -36px rgb(20 18 15/.22)}
 *{box-sizing:border-box;min-width:0}
@@ -38,8 +41,8 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
 html[dir=rtl] body{font-size:17px}
 a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
-h1,h2{font-family:var(--serif);font-weight:500;letter-spacing:-.005em;text-wrap:balance}
-html[dir=rtl] :is(h1,h2){font-family:Amiri,var(--serif);font-weight:700;letter-spacing:0;line-height:1.4}
+h1,h2{font-family:var(--serif);font-weight:var(--serif-weight);letter-spacing:-.005em;text-wrap:balance}
+html[dir=rtl] :is(h1,h2){font-family:var(--serif-ar);font-weight:var(--serif-ar-weight);letter-spacing:0;line-height:1.4}
 .hero{padding:20px max(5vw,20px) 0}
 .wrap,main{max-width:640px;margin-inline:auto}
 .solo{min-height:100svh;display:grid;align-content:center;padding-bottom:40px}.solo .wrap{width:100%}
@@ -48,8 +51,22 @@ html[dir=rtl] :is(h1,h2){font-family:Amiri,var(--serif);font-weight:700;letter-s
 .langs a{color:var(--muted);text-decoration:none;font-size:12px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;padding:8px 0;border-bottom:1px solid transparent}
 .langs [aria-current]{color:var(--ink);border-color:var(--gold)}
 .masthead{text-align:center;padding:clamp(44px,11vw,96px) 0 clamp(8px,2vw,16px)}
-.masthead::before,.masthead::after{content:"";display:block;width:132px;height:14px;margin:0 auto 32px;background:${ORNAMENT} center/contain no-repeat}
+.masthead::before,.masthead::after,.gift::before{content:"";display:block;width:132px;height:14px;margin:0 auto 32px;background:var(--gold);-webkit-mask:${ORNAMENT} center/contain no-repeat;mask:${ORNAMENT} center/contain no-repeat}
 .masthead::after{margin:40px auto 0}
+.orn-none :is(.masthead,.gift)::before,.orn-none .masthead::after,.orn-arch .masthead::after{display:none}
+.orn-arch .masthead{margin-top:16px;border:1px solid var(--gold);border-radius:min(320px,44vw) min(320px,44vw) 4px 4px;padding:clamp(76px,17vw,112px) clamp(20px,6vw,52px) clamp(40px,7vw,56px);position:relative}
+.orn-arch .masthead::before{width:14px;height:14px;margin-bottom:24px;-webkit-mask:none;mask:none;background:none;border:1px solid var(--gold);transform:rotate(45deg);margin-inline:auto}
+.orn-arch .masthead > :last-child{margin-bottom:0}
+.masthead .opening{font:400 clamp(22px,5vw,28px)/1.6 Amiri,var(--serif-ar);color:var(--accent);margin:0 auto 18px}
+.masthead .monogram{font:var(--serif-weight) clamp(34px,8vw,48px)/1 var(--serif);letter-spacing:.12em;color:var(--accent);margin:8px auto 28px}
+html[dir=rtl] .monogram{font-family:var(--serif)}
+.masthead .hosts{font:italic var(--serif-weight) clamp(19px,4.4vw,23px)/1.45 var(--serif);color:var(--ink);margin:4px auto 16px}
+html[dir=rtl] .masthead .hosts{font:400 19px/1.8 var(--serif-ar);font-style:normal}
+.verse{margin:28px auto 0;max-width:40ch}
+.verse p{margin:0 0 6px;font:italic var(--serif-weight) 18px/1.55 var(--serif);color:var(--ink)}
+.verse p:lang(ar){font:400 20px/1.9 Amiri,var(--serif-ar);font-style:normal}
+.verse cite{display:block;font-style:normal;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.verse cite:lang(ar){letter-spacing:0;font-size:13px}
 h1{font-size:clamp(46px,10.5vw,78px);line-height:1.02;margin:0 0 20px}
 .masthead p{margin:12px auto 0;max-width:42ch;color:var(--muted);text-wrap:pretty}
 main{box-sizing:content-box;padding:40px max(5vw,20px) 88px}
@@ -104,9 +121,9 @@ html[dir=rtl] button{letter-spacing:0;font-size:16px}
 .closed-list{margin:14px 0 0;padding-inline-start:20px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .gift{margin-top:48px}
-.gift::before{content:"";display:block;width:132px;height:14px;margin:0 auto 22px;background:${ORNAMENT} center/contain no-repeat}
-.gift p{margin:0 auto 22px;max-width:40ch;font:500 22px/1.4 var(--serif)}
-html[dir=rtl] .gift p{font:400 20px/1.7 Amiri,var(--serif)}
+.gift::before{margin-bottom:22px}
+.gift p{margin:0 auto 22px;max-width:40ch;font:var(--serif-weight) 22px/1.4 var(--serif)}
+html[dir=rtl] .gift p{font:400 20px/1.7 var(--serif-ar)}
 .gift a{display:inline-flex;align-items:center;min-height:48px;padding:12px 28px;border-radius:4px;border:1px solid var(--ink);color:var(--ink);text-decoration:none;font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase}
 html[dir=rtl] .gift a{letter-spacing:0;font-size:15px}
 .card:has(.choice-decline:checked) .seats{display:none}
@@ -114,7 +131,7 @@ html[dir=rtl] .gift a{letter-spacing:0;font-size:15px}
 @media (hover:hover){button:hover{opacity:.88}.choices label:not(:has(:checked)):hover,.flags label:hover{border-color:var(--gold)}.gift a:hover{background:var(--ink);color:var(--bg)}.langs a:hover{color:var(--ink)}}
 `;
 
-export function layout(lang: string, title: string, body: string, extraCss = ""): string {
+export function layout(lang: string, title: string, body: string, extraCss = "", bodyClass = ""): string {
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}" dir="${dir(lang)}">
 <head>
@@ -124,7 +141,7 @@ export function layout(lang: string, title: string, body: string, extraCss = "")
 <title>${esc(title)}</title>
 <style>${CSS}${extraCss}</style>
 </head>
-<body>
+<body${bodyClass ? ` class="${esc(bodyClass)}"` : ""}>
 ${body}
 </body>
 </html>`;

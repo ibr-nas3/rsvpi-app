@@ -1,8 +1,9 @@
 // The Personal Link page. No client JavaScript: show/hide uses CSS :has(), so the page works without it.
 
 import type { PersonalData } from "./db.ts";
+import { openingLine, parseDesign, themeCss, verseLines, type Design } from "./design.ts";
 import { esc, layout, multiline } from "./html.ts";
-import { languageName, pick, t, type StringKey } from "./i18n.ts";
+import { languageName, pick, pickMap, t, type StringKey } from "./i18n.ts";
 import { DIETARY_FLAGS, LIMITS, field, isOpen, orderedSeats, visibleSeats, type Errors, type FormState, type SeatRow } from "./rsvp.ts";
 
 function fmtDate(ts: number, lang: string, tz: string): string {
@@ -21,30 +22,52 @@ function fmtDate(ts: number, lang: string, tz: string): string {
   }
 }
 
-type PageOpts = { lang: string; languages: string[]; token: string; state: FormState; errors: Errors; saved: boolean; now: number };
+type PageOpts = {
+  lang: string;
+  languages: string[];
+  token: string;
+  state: FormState;
+  errors: Errors;
+  saved: boolean;
+  now: number;
+  /** Overrides the Wedding's stored Design (the admin's preview of unsaved changes). */
+  design?: Design;
+  /** Where the language links and the form point; defaults to the Personal Link. */
+  base?: string;
+};
 
 export function personalPage(d: PersonalData, o: PageOpts): string {
   const { lang, errors, state, now } = o;
   const fb = d.wedding.default_lang;
   const tz = d.wedding.timezone;
   const L = (key: StringKey, vars?: Record<string, string | number>) => esc(t(lang, key, vars));
-  const base = `/i/${encodeURIComponent(o.token)}`;
+  const base = o.base ?? `/i/${encodeURIComponent(o.token)}`;
+  const design = o.design ?? parseDesign(d.wedding.design);
+  const join = base.includes("?") ? "&" : "?";
 
   const langs =
     o.languages.length > 1
       ? `<nav class="langs" aria-label="Language">${o.languages
           .map(
             (l) =>
-              `<a href="${base}?lang=${esc(l)}" lang="${esc(l)}"${l === lang ? ' aria-current="true"' : ""}>${esc(languageName(l))}</a>`,
+              `<a href="${esc(base)}${join}lang=${esc(l)}" lang="${esc(l)}"${l === lang ? ' aria-current="true"' : ""}>${esc(languageName(l))}</a>`,
           )
           .join("")}</nav>`
       : "";
 
   const greeting = pick(d.wedding.greeting_i18n, lang, fb);
+  const opening = openingLine(design, lang, fb);
+  const hosts = pickMap(design.hosts, lang, fb);
+  const verse = verseLines(design, lang, fb);
   const header = `<div class="hero"><div class="wrap">${langs}<header class="masthead">
+${opening ? `<p class="opening" lang="${esc(opening.lang)}">${esc(opening.text)}</p>` : ""}
+${design.monogram ? `<p class="monogram">${esc(design.monogram)}</p>` : ""}
 <h1>${L("greeting", { name: d.contact.display_name })}</h1>
+${hosts ? `<p class="hosts">${multiline(hosts)}</p>` : ""}
 ${greeting ? `<p>${multiline(greeting)}</p>` : ""}
-<p>${L(d.invitations.length ? "intro" : "nothing")}</p></header></div></div>`;
+<p>${L(d.invitations.length ? "intro" : "nothing")}</p>
+${verse.length ? `<blockquote class="verse">${verse.map((v) => `<p lang="${esc(v.lang)}">${esc(v.text)}</p>${v.cite ? `<cite lang="${esc(v.lang)}">${esc(v.cite)}</cite>` : ""}`).join("")}</blockquote>` : ""}
+</header></div></div>`;
 
   const notes: string[] = [];
   if (o.saved) notes.push(`<p class="note" role="status">${L("saved")}</p>`);
@@ -60,9 +83,9 @@ ${greeting ? `<p>${multiline(greeting)}</p>` : ""}
       ? `<section class="card gift">${giftText ? `<p>${multiline(giftText)}</p>` : ""}<a href="${esc(d.wedding.gift_url)}" rel="noopener noreferrer" target="_blank">${L("gift")}</a></section>`
       : "";
 
-  const form = rsvpForm(d, { lang, state, errors, now, action: `${base}?lang=${lang}` });
+  const form = rsvpForm(d, { lang, state, errors, now, action: `${base}${join}lang=${lang}` });
 
-  return layout(lang, t(lang, "pageTitle"), `${header}<main>${notes.join("")}${form}${gift}</main>`);
+  return layout(lang, t(lang, "pageTitle"), `${header}<main>${notes.join("")}${form}${gift}</main>`, themeCss(design), `orn-${design.ornament}`);
 }
 
 export type FormOpts = { lang: string; state: FormState; errors: Errors; now: number; action: string; host?: boolean };

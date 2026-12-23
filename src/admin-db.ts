@@ -2,6 +2,8 @@
 
 import type { CatererSeat, Guest, GuestInvitation } from "./admin-logic.ts";
 import { loadForContact, type ContactRow, type PersonalData } from "./db.ts";
+import type { Design } from "./design.ts";
+import type { I18nMap } from "./i18n.ts";
 import { token, uuidv7 } from "./ids.ts";
 import type { SeatRow } from "./rsvp.ts";
 
@@ -296,3 +298,80 @@ export async function catererSeats(db: D1Database, weddingId: string): Promise<A
 }
 
 export type { SeatRow };
+
+// ---------------------------------------------------------------------------
+// Design
+// ---------------------------------------------------------------------------
+
+export async function weddingDesign(db: D1Database, weddingId: string) {
+  return db
+    .prepare("SELECT design, greeting_i18n FROM wedding WHERE id = ?")
+    .bind(weddingId)
+    .first<{ design: string | null; greeting_i18n: string | null }>();
+}
+
+export async function saveDesign(db: D1Database, weddingId: string, design: Design, greeting: I18nMap): Promise<void> {
+  await db
+    .prepare("UPDATE wedding SET design = ?, greeting_i18n = ? WHERE id = ?")
+    .bind(JSON.stringify(design), Object.keys(greeting).length ? JSON.stringify(greeting) : null, weddingId)
+    .run();
+}
+
+/**
+ * A made-up guest invited to every Event (2 adults, 1 child each), so the Design preview shows the real
+ * Events without touching any Contact. Nothing here is written to the database.
+ */
+export async function previewData(db: D1Database, weddingId: string, guestName: string): Promise<PersonalData | null> {
+  const [wedding, evs] = await db.batch([
+    db
+      .prepare(
+        `SELECT id, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, design
+           FROM wedding WHERE id = ? AND purged_at IS NULL`,
+      )
+      .bind(weddingId),
+    db
+      .prepare(
+        `SELECT e.id AS event_id, e.occasion_id, e.name_i18n, e.details_i18n, e.starts_at, e.ends_at,
+                e.headcount_lock_at, e.locked_at,
+                coalesce(e.venue_name, o.venue_name)           AS venue_name,
+                coalesce(e.venue_address, o.venue_address)     AS venue_address,
+                coalesce(e.maps_url, o.maps_url)               AS maps_url,
+                coalesce(e.directions_i18n, o.directions_i18n) AS directions_i18n,
+                o.children_note_i18n
+           FROM event e LEFT JOIN occasion o ON o.id = e.occasion_id
+          WHERE e.wedding_id = ? ORDER BY e.starts_at, e.sort_order`,
+      )
+      .bind(weddingId),
+  ]);
+  const w = wedding.results[0] as PersonalData["wedding"] | undefined;
+  if (!w) return null;
+  type EventView = Omit<PersonalData["invitations"][number], "id" | "status" | "needs_reconfirm" | "message_to_couple">;
+  const invitations = (evs.results as EventView[]).map((e) => ({
+    ...e,
+    id: `preview-${e.event_id}`,
+    status: "pending" as const,
+    needs_reconfirm: 0,
+    message_to_couple: null,
+  }));
+  const seats: SeatRow[] = invitations.flatMap((inv) =>
+    (["adult", "adult", "child"] as const).map((kind, i) => ({
+      id: `${inv.id}-${i}`,
+      invitation_id: inv.id,
+      kind,
+      status: "unanswered" as const,
+      released_reason: null,
+      attendee_name: null,
+      is_lap_infant: 0,
+      dietary_flags: null,
+      dietary_note: null,
+      dietary_consent_at: null,
+    })),
+  );
+  return {
+    contact: { id: "preview", wedding_id: weddingId, display_name: guestName, preferred_lang: w.default_lang },
+    wedding: w,
+    invitations,
+    seats,
+    updates: [],
+  };
+}

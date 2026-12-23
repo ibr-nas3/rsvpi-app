@@ -21,3 +21,14 @@ Copyright 2019 IBM Corp. All rights reserved. IBMPlexSansArabic-ExtraLight.ttf: 
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 
+
+== @fontsource/italiana
+Copyright (c) 2011 by Santiago Orozco (hi@typemade.mx) with reserved name Italiana
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+
+== @fontsource/reem-kufi
+Copyright 2015-2022 The Reem Kufi Project Authors (https://github.com/aliftype/reem-kufi).
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+

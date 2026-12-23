@@ -12,19 +12,26 @@ import {
   events as listEvents,
   guests as listGuests,
   hostGroups,
+  previewData,
   rotateToken,
+  saveDesign,
   updateContact,
+  weddingDesign,
   weddingsFor,
   type AdminWedding,
   type SeatPlan,
 } from "./admin-db.ts";
 import { catererCsv, filterGuests, seatChange, seatCount, type Guest } from "./admin-logic.ts";
-import { eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell } from "./admin-views.ts";
+import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell } from "./admin-views.ts";
+import { designFromForm, parseDesign } from "./design.ts";
+import type { I18nMap } from "./i18n.ts";
+import { personalPage } from "./views.ts";
 import { savePlan } from "./db.ts";
 import type { Env } from "./env.ts";
 import { HEADERS, htmlResponse } from "./html.ts";
 import { normalizePhone } from "./phone.ts";
 import { formStateFromDb, formStateFromSubmission, plan } from "./rsvp.ts";
+import { uiLang } from "./html.ts";
 import { inviteText, whatsappLink } from "./whatsapp.ts";
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -87,10 +94,13 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
     if (path === "/admin/guests") return guestList(ctx, url);
     if (path === "/admin/guests/new") return newGuestForm(ctx, {});
     if (path === "/admin/caterer.csv") return caterer(ctx);
+    if (path === "/admin/design") return designGet(ctx, url);
+    if (path === "/admin/design/preview") return designPreview(ctx, request, url);
     if (guest && !guest[2]) return guestDetail(ctx, guest[1], { flash: flashText(url.searchParams.get("saved")) });
   }
   if (request.method === "POST") {
     if (path === "/admin/guests/new") return createGuestPost(ctx, await request.formData());
+    if (path === "/admin/design") return designPost(ctx, await request.formData());
     if (guest?.[2] === "contact") return contactPost(ctx, guest[1], await request.formData());
     if (guest?.[2] === "seats") return seatsPost(ctx, guest[1], await request.formData());
     if (guest?.[2] === "rsvp") return rsvpPost(ctx, guest[1], await request.formData());
@@ -108,6 +118,7 @@ const FLASH: Record<string, string> = {
   seats: "Seats saved.",
   rsvp: "Reply saved.",
   link: "Link replaced. The old link no longer works, so send the new one.",
+  design: "Design saved. Guests see it now.",
 };
 const flashText = (key: string | null) => (key ? FLASH[key] : undefined);
 
@@ -284,4 +295,64 @@ async function caterer(ctx: Ctx): Promise<Response> {
       "content-disposition": `attachment; filename="caterer-${new Date().toISOString().slice(0, 10)}.csv"`,
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Design
+// ---------------------------------------------------------------------------
+
+function parseI18n(json: string | null): I18nMap {
+  try {
+    const v: unknown = json ? JSON.parse(json) : {};
+    return v && typeof v === "object" ? (v as I18nMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function designGet(ctx: Ctx, url: URL): Promise<Response> {
+  const row = await weddingDesign(ctx.db, ctx.wedding.id);
+  return htmlResponse(
+    designPage(
+      ctx.shell("design"),
+      { design: parseDesign(row?.design), greeting: parseI18n(row?.greeting_i18n ?? null), languages: languagesOf(ctx.wedding), errors: {} },
+      flashText(url.searchParams.get("saved")),
+    ),
+  );
+}
+
+async function designPost(ctx: Ctx, form: FormData): Promise<Response> {
+  const languages = languagesOf(ctx.wedding);
+  const { design, greeting, errors } = designFromForm(form, languages);
+  if (Object.keys(errors).length) {
+    return htmlResponse(designPage(ctx.shell("design"), { design, greeting, languages, errors }, "Some text is too long. See below."), 422);
+  }
+  await saveDesign(ctx.db, ctx.wedding.id, design, greeting);
+  return redirect("/admin/design?saved=design");
+}
+
+/** The guest page for a made-up guest, with the Design from the query string (unsaved) or as saved. */
+async function designPreview(ctx: Ctx, request: Request, url: URL): Promise<Response> {
+  const languages = languagesOf(ctx.wedding);
+  const lang = uiLang(url, request.headers.get("accept-language"));
+  const data = await previewData(ctx.db, ctx.wedding.id, lang === "ar" ? "اسم الضيف" : "Guest Name");
+  if (!data) return htmlResponse(messagePage("Not found", "This wedding no longer exists."), 404);
+  const unsaved = url.searchParams.has("palette");
+  const fromQuery = designFromForm(url.searchParams, languages);
+  if (unsaved) data.wedding.greeting_i18n = JSON.stringify(fromQuery.greeting);
+  const base = new URL(url);
+  base.searchParams.delete("lang");
+  const html = personalPage(data, {
+    lang: languages.includes(lang) ? lang : ctx.wedding.default_lang,
+    languages,
+    token: "preview",
+    state: formStateFromDb(data.invitations, data.seats),
+    errors: {},
+    saved: false,
+    now: now(),
+    design: unsaved ? fromQuery.design : parseDesign(data.wedding.design),
+    base: base.pathname + base.search,
+  });
+  const banner = `<p class="note" role="note">Preview of ${unsaved ? "your unsaved" : "your saved"} Design with a made-up guest. Replies here aren't saved. <a href="/admin/design">Back to Design</a></p>`;
+  return htmlResponse(html.replace("<main>", `<main>${banner}`));
 }

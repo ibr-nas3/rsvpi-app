@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { DEFAULT_DESIGN, designFromForm, openingLine, parseDesign, themeCss, verseLines } from "../src/design.ts";
+
+const form = (entries: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(entries)) f.append(k, v);
+  return f;
+};
+
+describe("parseDesign", () => {
+  it("falls back to the default Theme for missing, broken or unknown values", () => {
+    assert.deepEqual(parseDesign(null), DEFAULT_DESIGN);
+    assert.deepEqual(parseDesign("{not json"), DEFAULT_DESIGN);
+    const d = parseDesign(JSON.stringify({ palette: "neon", fonts: "modern", ornament: "arch", monogram: "A & S" }));
+    assert.equal(d.palette, "ivory");
+    assert.equal(d.fonts, "modern");
+    assert.equal(d.ornament, "arch");
+    assert.equal(d.monogram, "A & S");
+  });
+
+  it("round-trips what the Design page saves", () => {
+    const { design } = designFromForm(
+      form({ palette: "emerald", fonts: "classic", ornament: "none", monogram: "A&S", opening: "bismillah", verse: "rum21", "hosts.en": "Together with their families", "hosts.ar": "بحضور الأهل" }),
+      ["en", "ar"],
+    );
+    assert.deepEqual(parseDesign(JSON.stringify(design)), design);
+  });
+});
+
+describe("designFromForm", () => {
+  it("keeps Wording only for the Wedding's languages and reports over-long text", () => {
+    const r = designFromForm(form({ "hosts.en": "x".repeat(301), "hosts.fr": "ignored", "greeting.ar": "أهلاً" }), ["en", "ar"]);
+    assert.ok(r.errors["hosts.en"]);
+    assert.deepEqual(Object.keys(r.design.hosts), ["en"]);
+    assert.deepEqual(r.greeting, { ar: { text: "أهلاً", status: "published" } });
+  });
+});
+
+describe("Wording", () => {
+  it("shows the Bismillah in Arabic on every page", () => {
+    const d = { ...DEFAULT_DESIGN, opening: "bismillah" as const };
+    assert.equal(openingLine(d, "en", "en")?.lang, "ar");
+  });
+
+  it("adds an English meaning to Ar-Rum 30:21 except on Arabic pages", () => {
+    const d = { ...DEFAULT_DESIGN, verse: "rum21" as const };
+    assert.deepEqual(verseLines(d, "en", "en").map((v) => v.lang), ["ar", "en"]);
+    assert.deepEqual(verseLines(d, "ar", "en").map((v) => v.lang), ["ar"]);
+  });
+
+  it("uses custom text in the page language, else the default language", () => {
+    const d = { ...DEFAULT_DESIGN, verse: "custom" as const, verseCustom: { en: { text: "May Allah bless them", status: "published" } } };
+    assert.equal(verseLines(d, "ar", "en")[0].text, "May Allah bless them");
+  });
+});
+
+describe("themeCss", () => {
+  it("sets palette and font tokens at the given scope", () => {
+    const css = themeCss({ ...DEFAULT_DESIGN, palette: "blush", fonts: "modern" }, ".preview");
+    assert.match(css, /^\.preview\{--bg:#fcf7f5;/);
+    assert.match(css, /--serif:Italiana/);
+  });
+});

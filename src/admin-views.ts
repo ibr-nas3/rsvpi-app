@@ -2,8 +2,9 @@
 
 import type { AdminWedding, ContactDetail, EventRow, EventStats } from "./admin-db.ts";
 import { STATUS_FILTERS, type Guest, type GuestFilter } from "./admin-logic.ts";
+import { DESIGN_LIMITS, FONT_PAIRS, ORNAMENTS, OPENINGS, PALETTES, VERSES, designField, type Design } from "./design.ts";
 import { esc, layout } from "./html.ts";
-import { languageName, pick } from "./i18n.ts";
+import { dir, languageName, pick, type I18nMap } from "./i18n.ts";
 import type { Errors, FormState } from "./rsvp.ts";
 import { rsvpForm } from "./views.ts";
 
@@ -74,6 +75,15 @@ td a.send{color:var(--accent);font-weight:500;text-decoration:underline;text-dec
 textarea.copy{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:160px}
 h3{font-size:15px;line-height:1.3;margin:0 0 14px}
 .card .card{box-shadow:none;padding:20px}
+.design h3{margin:22px 0 10px;font-size:13px;color:var(--muted);font-weight:500}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.opt{display:grid;gap:10px;align-content:start;border:1px solid var(--line);border-radius:10px;padding:14px;cursor:pointer;background:var(--card)}
+.opt:has(:checked){border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.opt-h{display:flex;align-items:center;gap:10px;font-weight:500}
+.swatch{display:flex;height:30px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}.swatch i{flex:1}
+.font-sample{font-size:26px;line-height:1.2;color:var(--ink)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 10px}.actions button{width:auto}
+button.secondary{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .signin{max-width:420px;margin:0 auto;text-align:center}.signin .brand{margin-bottom:28px}.signin h1{font-size:24px;margin:0 0 8px}.signin p{color:var(--muted);margin:0}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 16px}}
 `;
@@ -101,6 +111,7 @@ export function shell(s: Shell, title: string, body: string, flash?: string): st
     ["overview", "/admin", "Overview"],
     ["guests", "/admin/guests", "Guests"],
     ["new", "/admin/guests/new", "Add guest"],
+    ["design", "/admin/design", "Design"],
     ["caterer", "/admin/caterer.csv", "Caterer export"],
   ]
     .map(([key, href, label]) => `<a href="${href}"${s.active === key ? ' aria-current="page"' : ""}>${label}</a>`)
@@ -325,4 +336,85 @@ export function newGuestPage(
 <tbody>${seatRows(o.events, s.wedding, (id) => ({ adults: o.values[`a.${id}`] ?? "0", children: o.values[`c.${id}`] ?? "0" }))}</tbody></table></div>
 <button type="submit">Add guest</button></form></section>`,
   );
+}
+
+// ---------------------------------------------------------------------------
+// Design
+// ---------------------------------------------------------------------------
+
+export type DesignPageOpts = {
+  design: Design;
+  greeting: I18nMap;
+  languages: string[];
+  errors: Record<string, string>;
+};
+
+export function designPage(s: Shell, o: DesignPageOpts, flash?: string): string {
+  const { design: d, errors } = o;
+  const err = (name: string) => (errors[name] ? `<p class="err-text">${esc(errors[name])}</p>` : "");
+  const radio = (name: string, value: string, current: string, inner: string) =>
+    `<label class="opt"><span class="opt-h"><input type="radio" name="${name}" value="${esc(value)}"${value === current ? " checked" : ""}> ${inner}</span></label>`;
+  const select = (name: string, options: Record<string, string>, current: string) =>
+    `<select name="${name}">${Object.entries(options)
+      .map(([v, label]) => `<option value="${esc(v)}"${v === current ? " selected" : ""}>${esc(label)}</option>`)
+      .join("")}</select>`;
+  const perLang = (label: string, field: (l: string) => string, map: I18nMap, rows = 2, hint = "") =>
+    o.languages
+      .map(
+        (l, i) =>
+          `<label>${esc(label)} · ${esc(languageName(l))}${hint && i === 0 ? ` <span class="muted">${esc(hint)}</span>` : ""}<textarea name="${field(l)}" rows="${rows}" lang="${esc(l)}" dir="${dir(l)}">${esc(map[l]?.text ?? "")}</textarea></label>${err(field(l))}`,
+      )
+      .join("");
+
+  const palettes = Object.entries(PALETTES)
+    .map(([key, p]) =>
+      radio(
+        designField.palette,
+        key,
+        d.palette,
+        `${esc(p.label)}</span><span class="swatch">${[p.t.bg, p.t.card, p.t.gold, p.t.accent, p.t.ink].map((c) => `<i style="background:${c}"></i>`).join("")}`,
+      ),
+    )
+    .join("");
+  const fonts = Object.entries(FONT_PAIRS)
+    .map(([key, f]) =>
+      radio(
+        designField.fonts,
+        key,
+        d.fonts,
+        `${esc(f.label)}</span><span class="font-sample" style="font-family:${esc(f.serif)};font-weight:${f.weight}">Assalamu alaikum</span><span class="font-sample" lang="ar" dir="rtl" style="font-family:${esc(f.arabic)};font-weight:${f.arabicWeight}">السلام عليكم`,
+      ),
+    )
+    .join("");
+  const ornaments = Object.entries(ORNAMENTS)
+    .map(([key, label]) => radio(designField.ornament, key, d.ornament, esc(label)))
+    .join("");
+
+  const body = `<form method="post" action="/admin/design" class="design" novalidate>
+<section class="card"><h2>Theme</h2>
+<p class="sub">How every guest's page looks. All combinations are tested in English and Arabic.</p>
+<h3>Colours</h3><div class="opts">${palettes}</div>
+<h3>Fonts</h3><div class="opts">${fonts}</div>
+<h3>Ornament</h3><div class="opts">${ornaments}</div>
+<div class="row"><label>Monogram <span class="muted">optional, e.g. A &amp; S</span><input type="text" name="${designField.monogram}" value="${esc(d.monogram)}" maxlength="${DESIGN_LIMITS.monogram}"></label></div>${err(designField.monogram)}
+</section>
+
+<section class="card"><h2>Wording</h2>
+<p class="sub">Shown above every guest's Events, in each guest's language. Leave a box empty to skip that line.</p>
+<div class="stack-form">
+<label>Opening ${select(designField.opening, OPENINGS, d.opening)}</label>
+<details${d.opening === "custom" ? " open" : ""}><summary>Your own opening</summary><div class="stack-form">${perLang("Opening", designField.openingCustom, d.openingCustom, 1)}</div></details>
+${perLang("Who invites", designField.hosts, d.hosts, 2, "e.g. Together with their families, Ahmad and Sara invite you to celebrate their nikah and walimah.")}
+${perLang("Greeting", designField.greeting, o.greeting, 3)}
+<label>Verse or du'a ${select(designField.verse, VERSES, d.verse)}</label>
+<details${d.verse === "custom" ? " open" : ""}><summary>Your own verse or du'a</summary><div class="stack-form">${perLang("Verse or du'a", designField.verseCustom, d.verseCustom, 3)}</div></details>
+</div></section>
+
+<div class="actions">
+<button type="submit" formaction="/admin/design/preview" formmethod="get" formtarget="_blank" class="secondary">Preview in a new tab</button>
+<button type="submit">Save design</button>
+</div>
+<p class="sub">Preview shows a made-up guest invited to every Event, with your unsaved changes. Guests see a change as soon as you save.</p>
+</form>`;
+  return shell(s, "Design", body, flash);
 }

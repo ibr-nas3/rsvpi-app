@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -105,7 +105,7 @@ describe("buildImportSql against the real schema", () => {
   };
 
   it("imports the seed, and a second run changes nothing it shouldn't", () => {
-    for (const m of ["0001_init.sql", "0002_wedding_invite_settings.sql"]) sqlite(readFileSync(join(root, "migrations", m), "utf8"));
+    for (const m of readdirSync(join(root, "migrations")).filter((f) => f.endsWith(".sql")).sort()) sqlite(readFileSync(join(root, "migrations", m), "utf8"));
     const guests = parseGuests(guestsCsv, config);
     sqlite(buildImportSql(config, guests));
 
