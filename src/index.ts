@@ -1,6 +1,7 @@
 import { handleAdmin } from "./admin.ts";
 import type { Env } from "./env.ts";
 import { homePage, htmlResponse, pageNotFound, uiLang } from "./html.ts";
+import { runHeadcountLocks } from "./lock.ts";
 import { serveMedia } from "./media.ts";
 import { getPersonal, postPersonal } from "./personal.ts";
 
@@ -46,5 +47,10 @@ export default {
     const lang = uiLang(url, request.headers.get("accept-language"));
     if (url.pathname === "/") return readOnly ? htmlResponse(homePage(lang)) : methodNotAllowed("GET, HEAD");
     return htmlResponse(pageNotFound(lang, url.pathname), 404);
+  },
+
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    const r = await runHeadcountLocks(env.DB, Math.floor(controller.scheduledTime / 1000));
+    if (r.released || r.locked) console.log(`headcount lock: ${r.locked} Events locked, ${r.released} Seats released`);
   },
 } satisfies ExportedHandler<Env>;

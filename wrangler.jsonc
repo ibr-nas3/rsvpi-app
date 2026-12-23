@@ -19,6 +19,8 @@
   ],
   // Host-uploaded images (Design card/photo/monogram), private, served through /media/<random key>.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "rsvpi-media" }],
+  // Headcount Lock (src/lock.ts), every 15 minutes. Only the guest Worker runs it.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "env": {
     // Admin Worker: same code and database, deployed as `rsvpi-admin` with `--env admin`.
     // Its whole workers.dev hostname sits behind Cloudflare Access, and the app re-verifies Access's JWT.
@@ -27,6 +29,7 @@
       "name": "rsvpi-admin",
       "workers_dev": true,
       "preview_urls": false,
+      "triggers": { "crons": [] },
       "assets": { "directory": "./public" },
       "vars": {
         "ROLE": "admin",

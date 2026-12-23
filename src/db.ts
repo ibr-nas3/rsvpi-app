@@ -70,7 +70,9 @@ export async function loadForContact(db: D1Database, contact: ContactRow): Promi
       .prepare(
         `SELECT i.id, i.status, i.needs_reconfirm, i.message_to_couple,
                 e.id AS event_id, e.occasion_id, e.name_i18n, e.details_i18n, e.starts_at, e.ends_at,
-                e.headcount_lock_at, e.locked_at,
+                -- A Reserve List Invitation sent after the lock has its own deadline (reply_by).
+                coalesce(i.reply_by, e.headcount_lock_at) AS headcount_lock_at,
+                CASE WHEN i.reply_by IS NULL THEN e.locked_at END AS locked_at,
                 coalesce(e.venue_name, o.venue_name)           AS venue_name,
                 coalesce(e.venue_address, o.venue_address)     AS venue_address,
                 coalesce(e.maps_url, o.maps_url)               AS maps_url,
@@ -118,7 +120,10 @@ export async function loadForContact(db: D1Database, contact: ContactRow): Promi
 // A Contact's write re-checks the Headcount Lock in SQL, so a reply racing the lock can't slip through.
 // A host's write (on the Contact's behalf) only checks that the Invitation belongs to the Contact.
 function guard(inv: string, contact: string, via: "link" | "host"): string {
-  const lock = via === "link" ? "AND e.locked_at IS NULL AND e.headcount_lock_at > unixepoch()" : "";
+  const lock =
+    via === "link"
+      ? "AND coalesce(i2.reply_by, e.headcount_lock_at) > unixepoch() AND (e.locked_at IS NULL OR i2.reply_by IS NOT NULL)"
+      : "";
   return `EXISTS (SELECT 1 FROM invitation i2 JOIN event e ON e.id = i2.event_id
                    WHERE i2.id = ${inv} AND i2.contact_id = ${contact} ${lock})`;
 }
