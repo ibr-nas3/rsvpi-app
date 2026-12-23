@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { catererCsv, filterGuests, seatChange, seatCount, type Guest } from "../src/admin-logic.ts";
+import { catererCsv, cateringPlan, filterGuests, outcome, seatChange, seatCount, type CatererSeat, type Guest } from "../src/admin-logic.ts";
 import type { SeatRow } from "../src/rsvp.ts";
 
 const seat = (id: string, kind: "adult" | "child", status: SeatRow["status"] = "unanswered", reason: SeatRow["released_reason"] = null): SeatRow => ({
@@ -93,20 +93,62 @@ describe("filterGuests", () => {
   });
 });
 
+describe("cateringPlan", () => {
+  const events = [
+    { id: "nikah", name: "Nikah", occasionId: null },
+    { id: "men", name: "Men's walimah", occasionId: "oc" },
+    { id: "women", name: "Women's walimah", occasionId: "oc" },
+  ];
+  const s = (eventId: string, kind: "adult" | "child", extra: Partial<CatererSeat> = {}): CatererSeat => ({
+    eventId, eventName: eventId, kind, attendeeName: null, isLapInfant: 0, dietaryFlags: null, dietaryNote: null, changedAfterLock: 0, ...extra,
+  });
+  const seats = [s("nikah", "adult"), s("men", "adult"), s("men", "adult"), s("men", "child"), s("women", "adult"), s("women", "child"), s("women", "child", { isLapInfant: 1, changedAfterLock: 1 })];
+  const plan = (childrenSeating: string | null) => cateringPlan(events, [{ id: "oc", name: "Walimah", childrenSeating }], seats);
+
+  it("rolls the halls of an Occasion into one total; lap infants need no meal", () => {
+    const [nikah, walimah] = plan(null);
+    assert.deepEqual(nikah.total, { adults: 1, children: 0, infants: 0, meals: 1, late: 0 });
+    assert.equal(walimah.name, "Walimah");
+    assert.deepEqual(walimah.places.map((p) => [p.name, p.adults, p.children, p.meals]), [["Men's walimah", 2, 1, 3], ["Women's walimah", 1, 1, 2]]);
+    assert.deepEqual(walimah.total, { adults: 3, children: 2, infants: 1, meals: 5, late: 1 });
+  });
+
+  it("moves every child of the Occasion to the hall where children sit", () => {
+    const [, walimah] = plan("women");
+    assert.deepEqual(walimah.places.map((p) => [p.name, p.adults, p.children, p.infants]), [["Men's walimah", 2, 0, 0], ["Women's walimah", 1, 2, 1]]);
+    assert.deepEqual(walimah.total, plan(null)[1].total);
+  });
+
+  it("or to a children's area of their own, and ignores a hall from another Occasion", () => {
+    assert.deepEqual(plan("separate")[1].places.map((p) => [p.name, p.adults, p.children]), [["Men's walimah", 2, 0], ["Women's walimah", 1, 0], ["Children's area", 0, 2]]);
+    assert.equal(plan("nikah")[1].seating.kind, "own");
+  });
+});
+
 describe("catererCsv", () => {
-  it("totals per Event, lists dietary notes, and defuses formulas", () => {
-    const csv = catererCsv(
-      ["Men's walimah", "Women's walimah"],
-      [
-        { eventName: "Men's walimah", kind: "adult", attendeeName: null, isLapInfant: 0, dietaryFlags: null, dietaryNote: null, changedAfterLock: 0 },
-        { eventName: "Women's walimah", kind: "adult", attendeeName: "Umm Sami", isLapInfant: 0, dietaryFlags: null, dietaryNote: null, changedAfterLock: 0 },
-        { eventName: "Women's walimah", kind: "child", attendeeName: "Lina", isLapInfant: 1, dietaryFlags: '["nuts"]', dietaryNote: "=HYPERLINK(\"x\")", changedAfterLock: 1 },
-      ],
+  it("lists places, Occasion totals and dietary notes, and defuses formulas", () => {
+    const seats: CatererSeat[] = [
+      { eventId: "men", eventName: "Men's walimah", kind: "adult", attendeeName: null, isLapInfant: 0, dietaryFlags: null, dietaryNote: null, changedAfterLock: 0 },
+      { eventId: "women", eventName: "Women's walimah", kind: "child", attendeeName: "Lina", isLapInfant: 0, dietaryFlags: '["nuts"]', dietaryNote: "=HYPERLINK(\"x\")", changedAfterLock: 1 },
+    ];
+    const groups = cateringPlan(
+      [{ id: "men", name: "Men's walimah", occasionId: "oc" }, { id: "women", name: "Women's walimah", occasionId: "oc" }],
+      [{ id: "oc", name: "Walimah", childrenSeating: null }],
+      seats,
     );
-    const lines = csv.trim().split("\r\n");
-    assert.equal(lines[1], "Men's walimah,1,0,0,1,0");
-    assert.equal(lines[2], "Women's walimah,1,1,1,2,1");
-    assert.equal(lines[5], `Women's walimah,Lina,Nut allergy,"'=HYPERLINK(""x"")",yes`);
-    assert.ok(!csv.includes("+962"));
+    const lines = catererCsv(groups, seats).trim().split("\r\n");
+    assert.equal(lines[0], "Place,Adults,Children,Lap infants (no meal),Meals,Changed after lock");
+    assert.equal(lines[1], "Walimah: Men's walimah,1,0,0,1,0");
+    assert.equal(lines[2], "Walimah: Women's walimah,0,1,0,1,1");
+    assert.equal(lines[3], "Walimah: total,1,1,0,2,1");
+    assert.equal(lines[6], `Women's walimah,Lina,Nut allergy,"'=HYPERLINK(""x"")",yes`);
+  });
+});
+
+describe("outcome", () => {
+  it("measures what the lock released and, once entered, the no-shows", () => {
+    assert.deepEqual(outcome({ offered: 200, released_at_lock: 30, confirmed: 150, attended: null }), { releasedShare: 0.15, noShows: null, noShowShare: null, extra: null });
+    assert.deepEqual(outcome({ offered: 200, released_at_lock: 30, confirmed: 150, attended: 138 }), { releasedShare: 0.15, noShows: 12, noShowShare: 0.08, extra: 0 });
+    assert.deepEqual(outcome({ offered: 0, released_at_lock: 0, confirmed: 0, attended: 4 }), { releasedShare: null, noShows: 0, noShowShare: null, extra: 4 });
   });
 });

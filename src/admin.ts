@@ -22,9 +22,11 @@ import {
   weddingsFor,
   type AdminWedding,
   type SeatPlan,
+  occasions as listOccasions,
+  setChildrenSeating,
 } from "./admin-db.ts";
-import { catererCsv, filterGuests, seatChange, seatCount, type Guest } from "./admin-logic.ts";
-import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell, reservePage } from "./admin-views.ts";
+import { catererCsv, cateringPlan, filterGuests, seatChange, seatCount, type Guest } from "./admin-logic.ts";
+import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell, reservePage, catererPage } from "./admin-views.ts";
 import { CARD_JS } from "./card-script.ts";
 import { applyTemplate, cardSpec, designFromForm, isTemplate, parseDesign, TEMPLATES, type Design } from "./design.ts";
 import { MEDIA_MAX_BYTES, mediaKey, sniffImage } from "./media.ts";
@@ -95,15 +97,17 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
 
   const path = url.pathname.replace(/\/+$/, "") || "/admin";
   const guest = /^\/admin\/guests\/([0-9a-f-]{36})(?:\/(contact|seats|rsvp|rotate))?$/.exec(path);
+  const attended = /^\/admin\/events\/([A-Za-z0-9_-]{1,64})\/attended$/.exec(path);
   const reserve = /^\/admin\/reserve\/([0-9a-f-]{36})\/(invite|remove)$/.exec(path);
 
   if (request.method === "GET" || request.method === "HEAD") {
-    if (path === "/admin") return overview(ctx);
+    if (path === "/admin") return overview(ctx, flashText(url.searchParams.get("saved")));
     if (path === "/admin/reserve") return reserveGet(ctx, url);
     if (path === "/admin/guests") return guestList(ctx, url);
     if (path === "/admin/guests/new") return newGuestForm(ctx, {});
     if (path === "/admin/print") return printInvitations(ctx, url);
-    if (path === "/admin/caterer.csv") return caterer(ctx);
+    if (path === "/admin/caterer.csv") return caterer(ctx, "csv");
+    if (path === "/admin/caterer") return caterer(ctx, "page", flashText(url.searchParams.get("saved")));
     if (path === "/admin/design") return designGet(ctx, url);
     if (path === "/admin/design/preview") return designPreview(ctx, request, url);
     if (path === "/admin/design/card.js") {
@@ -116,6 +120,8 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
   if (request.method === "POST") {
     if (path === "/admin/guests/new") return createGuestPost(ctx, await request.formData());
     if (path === "/admin/reserve/add") return reserveAdd(ctx, await request.formData());
+    if (path === "/admin/caterer/seating") return seatingPost(ctx, await request.formData());
+    if (attended) return attendedPost(ctx, attended[1], await request.formData());
     if (reserve?.[2] === "invite") return reserveInvite(ctx, reserve[1], await request.formData());
     if (reserve?.[2] === "remove") {
       await removeReserve(ctx.db, wedding.id, reserve[1]);
@@ -141,6 +147,8 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
 const FLASH: Record<string, string> = {
   created: "Guest added. Send them their link below.",
   reserved: "Guest added to the Reserve List.",
+  seating: "Saved where the children sit.",
+  attended: "Saved how many came.",
   "reserve-added": "Added to the Reserve List.",
   "reserve-removed": "Removed from the Reserve List.",
   invited: "Invited from the Reserve List. Send them their link below; their reply window has started.",
@@ -363,11 +371,30 @@ async function createGuestPost(ctx: Ctx, form: FormData): Promise<Response> {
 // Overview and Reserve List
 // ---------------------------------------------------------------------------
 
-async function overview(ctx: Ctx): Promise<Response> {
+async function seatingPost(ctx: Ctx, form: FormData): Promise<Response> {
+  const v = String(form.get("children") ?? "own");
+  const ok = await setChildrenSeating(ctx.db, ctx.wedding.id, String(form.get("occasion") ?? ""), v === "own" ? null : v);
+  if (!ok) return htmlResponse(messagePage("Not saved", "That hall isn't part of this Occasion."), 422);
+  return redirect("/admin/caterer?saved=seating");
+}
+
+/** How many actually came to an Event, entered by the hosts once it has started (blank clears it). */
+async function attendedPost(ctx: Ctx, eventId: string, form: FormData): Promise<Response> {
+  const v = String(form.get("attended") ?? "").trim();
+  if (v !== "" && !/^\d{1,6}$/.test(v)) return htmlResponse(messagePage("Not saved", "Enter how many came as a whole number."), 422);
+  const r = await ctx.db
+    .prepare("UPDATE event SET attended = ? WHERE id = ? AND wedding_id = ? AND starts_at <= unixepoch()")
+    .bind(v === "" ? null : Number(v), eventId, ctx.wedding.id)
+    .run();
+  if (!r.meta.changes) return htmlResponse(messagePage("Not saved", "You can enter this once the Event has started."), 422);
+  return redirect("/admin?saved=attended");
+}
+
+async function overview(ctx: Ctx, flash?: string): Promise<Response> {
   const [stats, entries] = await Promise.all([eventStats(ctx.db, ctx.wedding.id), reserveEntries(ctx.db, ctx.wedding.id)]);
   const waiting = new Map<string, number>();
   for (const r of entries) waiting.set(r.event_id, (waiting.get(r.event_id) ?? 0) + 1);
-  return htmlResponse(overviewPage(ctx.shell("overview"), stats, now(), waiting));
+  return htmlResponse(overviewPage(ctx.shell("overview"), stats, now(), waiting, flash));
 }
 
 async function reserveGet(ctx: Ctx, url: URL | null, error?: string, status = 200): Promise<Response> {
@@ -414,12 +441,17 @@ async function reserveInvite(ctx: Ctx, entryId: string, form: FormData): Promise
   return redirect(`/admin/guests/${contactId}?saved=invited`);
 }
 
-async function caterer(ctx: Ctx): Promise<Response> {
-  const [evs, seats] = await Promise.all([listEvents(ctx.db, ctx.wedding.id), catererSeats(ctx.db, ctx.wedding.id)]);
-  const csv = catererCsv(
-    evs.map((e) => eventName(e.name_i18n, ctx.wedding)),
-    seats.map((s) => ({ ...s, eventName: eventName(s.name_i18n, ctx.wedding) })),
+async function caterer(ctx: Ctx, as: "csv" | "page", flash?: string): Promise<Response> {
+  const [evs, occs, rows] = await Promise.all([listEvents(ctx.db, ctx.wedding.id), listOccasions(ctx.db, ctx.wedding.id), catererSeats(ctx.db, ctx.wedding.id)]);
+  const events = evs.map((e) => ({ id: e.id, name: eventName(e.name_i18n, ctx.wedding), occasionId: e.occasion_id }));
+  const seats = rows.map((s) => ({ ...s, eventName: eventName(s.name_i18n, ctx.wedding) }));
+  const groups = cateringPlan(
+    events,
+    occs.map((o) => ({ id: o.id, name: eventName(o.name_i18n, ctx.wedding), childrenSeating: o.children_seating })),
+    seats,
   );
+  if (as === "page") return htmlResponse(catererPage(ctx.shell("caterer"), { groups, events, seats }, flash));
+  const csv = catererCsv(groups, seats);
   return new Response(csv, {
     headers: {
       ...HEADERS,

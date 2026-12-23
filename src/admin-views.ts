@@ -1,7 +1,7 @@
 // Admin pages. English only for now; host-written text is shown in the Wedding's default language.
 
 import type { AdminWedding, ContactDetail, EventRow, EventStats } from "./admin-db.ts";
-import { STATUS_FILTERS, type Guest, type GuestFilter } from "./admin-logic.ts";
+import { STATUS_FILTERS, dietaryLabels, outcome, type CatererSeat, type CateringEvent, type CateringGroup, type Count, type Guest, type GuestFilter } from "./admin-logic.ts";
 import {
   DESIGN_LIMITS,
   FONT_PAIRS,
@@ -128,6 +128,10 @@ form.inline{display:inline}button.linkish{background:none;border:0;padding:0;min
 .inline-form{display:inline-flex;gap:8px;align-items:center;margin-inline-end:12px}.inline-form select{min-height:36px;width:auto}
 .actions-cell{white-space:nowrap}.warn-chip{background:#fbeaea;color:#8a2c2c}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 label.check{display:flex;gap:10px;align-items:center;font-size:14px}label.check input{width:auto;min-height:0}
+table.numbers{table-layout:fixed;min-width:620px}table.numbers th:first-child{width:28%}table.numbers td:not(:first-child),table.numbers th:not(:first-child){text-align:end}tr.total td{font-weight:600;border-top:2px solid var(--line)}
+form.seating{margin-top:14px}form.seating label{display:flex;gap:10px;align-items:center;font-size:14px}
+a.button{display:inline-flex;align-items:center;min-height:40px;padding:8px 18px;border-radius:6px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:14px;margin-inline-end:10px}
+.measure{margin-top:12px;font-size:14px}.measure p{margin:0 0 6px}.attended label{display:flex;gap:8px;align-items:center}.attended input{width:90px;min-height:36px}
 button.secondary{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .signin{max-width:420px;margin:0 auto;text-align:center}.signin .brand{margin-bottom:28px}.signin h1{font-size:24px;margin:0 0 8px}.signin p{color:var(--muted);margin:0}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 16px}}
@@ -158,7 +162,7 @@ export function shell(s: Shell, title: string, body: string, flash?: string): st
     ["new", "/admin/guests/new", "Add guest"],
     ["reserve", "/admin/reserve", "Reserve list"],
     ["design", "/admin/design", "Design"],
-    ["caterer", "/admin/caterer.csv", "Caterer export"],
+    ["caterer", "/admin/caterer", "Caterer"],
   ]
     .map(([key, href, label]) => `<a href="${href}"${s.active === key ? ' aria-current="page"' : ""}>${label}</a>`)
     .join("");
@@ -187,7 +191,7 @@ export function messagePage(title: string, text: string): string {
 // Overview
 // ---------------------------------------------------------------------------
 
-export function overviewPage(s: Shell, stats: EventStats[], now: number, waiting: Map<string, number> = new Map()): string {
+export function overviewPage(s: Shell, stats: EventStats[], now: number, waiting: Map<string, number> = new Map(), flash?: string): string {
   const pct = (n: number, of: number) => (of > 0 ? Math.min(100, (n / of) * 100) : 0);
   const cards = stats.map((e) => {
     const scale = Math.max(e.capacity ?? 0, e.allocated, 1);
@@ -202,7 +206,8 @@ export function overviewPage(s: Shell, stats: EventStats[], now: number, waiting
 <span class="c" style="width:${pct(e.confirmed, scale)}%"></span><span class="u" style="width:${pct(e.unanswered, scale)}%"></span></div>
 <div class="legend"><span><i class="dot c"></i>${e.confirmed} confirmed</span><span><i class="dot u"></i>${e.unanswered} Seats awaiting reply</span></div>
 ${over ? `<p class="warn">${e.allocated} Seats allocated, over the capacity of ${e.capacity}.</p>` : ""}
-${reservePrompt(e, waiting.get(e.id) ?? 0) ? `<p class="prompt">${seatsFreed(e)} · ${waiting.get(e.id)} on your Reserve List. <a href="/admin/reserve#ev-${esc(e.id)}">Invite from the Reserve List</a></p>` : ""}
+${replyByFor(e, now, 3) && reservePrompt(e, waiting.get(e.id) ?? 0) ? `<p class="prompt">${seatsFreed(e)} · ${waiting.get(e.id)} on your Reserve List. <a href="/admin/reserve#ev-${esc(e.id)}">Invite from the Reserve List</a></p>` : ""}
+${afterwards(e, now)}
 <p class="sub foot">${e.invitations} invitations · <a href="/admin/guests?event=${esc(e.id)}&amp;status=pending">${e.pending} ${locked ? "never answered" : "not answered"}</a> · ${e.declined} declined · ${e.dietary} with dietary notes</p>
 </section>`;
   });
@@ -218,12 +223,68 @@ ${reservePrompt(e, waiting.get(e.id) ?? 0) ? `<p class="prompt">${seatsFreed(e)}
     )
     .join("");
 
-  return shell(s, "Overview", `${rollups}<div class="grid">${cards.join("") || "<p>No events yet. Import a wedding config to add some.</p>"}</div>`);
+  return shell(s, "Overview", `${rollups}<div class="grid">${cards.join("") || "<p>No events yet. Import a wedding config to add some.</p>"}</div>`, flash);
+}
+
+const percent = (x: number) => `${Math.round(x * 100)}%`;
+
+/** What the lock released, and after the Event how many came, measured against the Confirmed headcount. */
+function afterwards(e: EventStats, now: number): string {
+  const o = outcome(e);
+  const lines: string[] = [];
+  if (e.locked_at !== null && o.releasedShare !== null) {
+    lines.push(`The lock released ${e.released_at_lock} unanswered Seat${e.released_at_lock === 1 ? "" : "s"} (${percent(o.releasedShare)} of those offered).`);
+  }
+  if (o.noShows !== null) {
+    lines.push(
+      `${e.attended} came of ${e.confirmed} confirmed: ${o.noShows} no-show${o.noShows === 1 ? "" : "s"}${o.noShowShare !== null ? ` (${percent(o.noShowShare)})` : ""}${o.extra ? `, ${o.extra} more than confirmed` : ""}.`,
+    );
+  }
+  const form =
+    now >= e.starts_at
+      ? `<form method="post" action="/admin/events/${esc(e.id)}/attended" class="inline-form attended"><label>How many came?<input type="number" name="attended" min="0" max="100000" inputmode="numeric" value="${e.attended ?? ""}"></label><button type="submit" class="inline-btn secondary">Save</button></form>`
+      : "";
+  return lines.length || form ? `<div class="measure">${lines.map((l) => `<p>${esc(l)}</p>`).join("")}${form}</div>` : "";
 }
 
 function seatsFreed(e: EventStats): string {
   const free = freeSeats(e);
   return free === null ? `${e.released_at_lock} Seats released at the lock` : `${free} Seat${free === 1 ? "" : "s"} free`;
+}
+
+// ---------------------------------------------------------------------------
+// Caterer
+// ---------------------------------------------------------------------------
+
+export function catererPage(s: Shell, o: { groups: CateringGroup[]; events: CateringEvent[]; seats: CatererSeat[] }, flash?: string): string {
+  const cells = (c: Count) => `<td>${c.adults}</td><td>${c.children}</td><td>${c.infants}</td><td><b>${c.meals}</b></td><td>${c.late || ""}</td>`;
+  const head = `<thead><tr><th>Place</th><th>Adults</th><th>Children</th><th>Lap infants <span class="muted">no meal</span></th><th>Meals</th><th>Changed after lock</th></tr></thead>`;
+  const cards = o.groups.map((g) => {
+    const rows = g.places.map((p) => `<tr><td>${esc(p.name)}</td>${cells(p)}</tr>`).join("");
+    const total = g.places.length > 1 ? `<tr class="total"><td>Total</td>${cells(g.total)}</tr>` : "";
+    const halls = o.events.filter((e) => e.occasionId === g.id);
+    const current = g.seating.kind === "hall" ? g.seating.eventId : g.seating.kind;
+    const opt = (v: string, label: string) => `<option value="${esc(v)}"${v === current ? " selected" : ""}>${esc(label)}</option>`;
+    const seating = g.occasion
+      ? `<form method="post" action="/admin/caterer/seating" class="inline-form seating"><input type="hidden" name="occasion" value="${esc(g.id)}">
+<label>Children sit<select name="children">${opt("own", "With their own family's hall")}${halls.map((h) => opt(h.id, `All in ${h.name}`)).join("")}${opt("separate", "In a children's area of their own")}</select></label>
+<button type="submit" class="inline-btn secondary">Save</button></form>`
+      : "";
+    return `<section class="card"><h2>${esc(g.name)}</h2>
+<div class="scroll"><table class="numbers">${head}<tbody>${rows}${total}</tbody></table></div>${seating}</section>`;
+  });
+  const notes = o.seats.filter((x) => x.dietaryFlags || x.dietaryNote);
+  const dietary = `<section class="card"><h2>Dietary notes</h2>${
+    notes.length
+      ? `<div class="scroll"><table><thead><tr><th>Event</th><th>Attendee</th><th>Needs</th><th>Notes</th></tr></thead><tbody>${notes
+          .map((n) => `<tr><td>${esc(n.eventName)}</td><td>${esc(n.attendeeName ?? "")}</td><td>${esc(dietaryLabels(n.dietaryFlags).join(", "))}</td><td>${esc(n.dietaryNote ?? "")}${n.changedAfterLock ? ` <span class="chip">after lock</span>` : ""}</td></tr>`)
+          .join("")}</tbody></table></div>`
+      : `<p class="muted">None yet. Guests add them, with consent, when they reply.</p>`
+  }</section>`;
+  const top = `<section class="card"><h2>For the caterer</h2>
+<p class="sub">Confirmed people by where they sit, and meals. Lap infants sit on a lap and need no meal. "Changed after lock" counts replies you changed after the Headcount Lock.</p>
+<p><a class="button" href="/admin/caterer.csv">Download CSV</a> <span class="muted">No phone numbers or guest details; only the names of Attendees with dietary notes.</span></p></section>`;
+  return shell(s, "Caterer", top + cards.join("") + dietary, flash);
 }
 
 // ---------------------------------------------------------------------------

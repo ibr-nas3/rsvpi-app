@@ -297,7 +297,7 @@ export async function createGuest(
 export async function catererSeats(db: D1Database, weddingId: string): Promise<Array<Omit<CatererSeat, "eventName"> & { name_i18n: string }>> {
   const { results } = await db
     .prepare(
-      `SELECT e.name_i18n, s.kind, s.attendee_name AS attendeeName, s.is_lap_infant AS isLapInfant,
+      `SELECT e.id AS eventId, e.name_i18n, s.kind, s.attendee_name AS attendeeName, s.is_lap_infant AS isLapInfant,
               s.dietary_flags AS dietaryFlags, s.dietary_note AS dietaryNote,
               (e.locked_at IS NOT NULL AND s.updated_at > e.locked_at) AS changedAfterLock
          FROM seat s JOIN invitation i ON i.id = s.invitation_id JOIN event e ON e.id = i.event_id
@@ -310,6 +310,26 @@ export async function catererSeats(db: D1Database, weddingId: string): Promise<A
 }
 
 export type { SeatRow };
+
+export async function occasions(db: D1Database, weddingId: string) {
+  const { results } = await db
+    .prepare("SELECT id, name_i18n, children_seating FROM occasion WHERE wedding_id = ?")
+    .bind(weddingId)
+    .all<{ id: string; name_i18n: string; children_seating: string | null }>();
+  return results;
+}
+
+/** Where an Occasion's children sit: null (own hall), 'separate', or one of the Occasion's Events. */
+export async function setChildrenSeating(db: D1Database, weddingId: string, occasionId: string, value: string | null): Promise<boolean> {
+  const r = await db
+    .prepare(
+      `UPDATE occasion SET children_seating = ?3 WHERE id = ?1 AND wedding_id = ?2
+          AND (?3 IS NULL OR ?3 = 'separate' OR EXISTS (SELECT 1 FROM event WHERE id = ?3 AND occasion_id = ?1))`,
+    )
+    .bind(occasionId, weddingId, value)
+    .run();
+  return r.meta.changes > 0;
+}
 
 // ---------------------------------------------------------------------------
 // Design
