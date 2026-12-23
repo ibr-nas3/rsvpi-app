@@ -34,6 +34,10 @@ _Avoid_: Parent event, Function
 One gathering a Contact can be invited to and RSVP for separately, with its own capacity, such as "Nikah" or "Women's Walimah".
 _Avoid_: Sub-event, Session, Hall
 
+**Event Update**:
+A host-posted change to an Event or Occasion, either notify-only or asking Contacts to re-confirm their RSVP.
+_Avoid_: Announcement, Change notice
+
 ## Invitations and replies
 
 **Invitation**:
@@ -77,6 +81,10 @@ _Avoid_: Registry, Payment, Checkout
 **Check-in**:
 Admitting some number of people against an Invitation at the door, reducing its remaining Confirmed headcount. Records how many entered, not who.
 _Avoid_: Scan, Entry, Admission
+
+**Check-in Code**:
+The opaque code in an Invitation's QR, used only to Check in. It is distinct from the Personal Link and cannot open or change the RSVP.
+_Avoid_: Ticket, QR token, Pass
 
 **Door Link**:
 A revocable link that opens Check-in and lookup for a single Event only, valid only on that Event's day, given to door staff instead of an account.
