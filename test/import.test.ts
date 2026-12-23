@@ -105,7 +105,7 @@ describe("buildImportSql against the real schema", () => {
   };
 
   it("imports the seed, and a second run changes nothing it shouldn't", () => {
-    sqlite(readFileSync(join(root, "migrations/0001_init.sql"), "utf8"));
+    for (const m of ["0001_init.sql", "0002_wedding_invite_settings.sql"]) sqlite(readFileSync(join(root, "migrations", m), "utf8"));
     const guests = parseGuests(guestsCsv, config);
     sqlite(buildImportSql(config, guests));
 

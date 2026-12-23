@@ -1,22 +1,33 @@
+import { handleAdmin } from "./admin.ts";
+import type { Env } from "./env.ts";
 import { homePage, htmlResponse, pageNotFound, uiLang } from "./html.ts";
-import { getPersonal, postPersonal, type Env } from "./personal.ts";
+import { getPersonal, postPersonal } from "./personal.ts";
 
 const PERSONAL = /^\/i\/([A-Za-z0-9_-]{20,64})\/?$/;
 
 const methodNotAllowed = (allow: string) => new Response("Method Not Allowed", { status: 405, headers: { allow } });
 
+async function health(env: Env): Promise<Response> {
+  const { results } = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name",
+  ).all<{ name: string }>();
+  return Response.json({ ok: true, tables: results.map((r) => r.name) });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const readOnly = request.method === "GET" || request.method === "HEAD";
+    if (url.pathname === "/health") return health(env);
 
-    if (url.pathname === "/health") {
-      const { results } = await env.DB.prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name",
-      ).all<{ name: string }>();
-      return Response.json({ ok: true, tables: results.map((r) => r.name) });
+    // The admin Worker (rsvpi-admin, behind Cloudflare Access) serves only /admin.
+    if (env.ROLE === "admin") {
+      if (url.pathname === "/") return new Response(null, { status: 302, headers: { location: "/admin" } });
+      if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return handleAdmin(request, env, url);
+      return new Response("Not found", { status: 404 });
     }
 
+    // The guest Worker never serves /admin: it falls through to the 404 page below.
+    const readOnly = request.method === "GET" || request.method === "HEAD";
     const personal = PERSONAL.exec(url.pathname);
     if (personal) {
       const token = personal[1];

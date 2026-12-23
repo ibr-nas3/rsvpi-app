@@ -175,3 +175,19 @@ describe("plan", () => {
     assert.deepEqual(r, { ok: false, errors: { "n.m1": "errTooLong" } });
   });
 });
+
+describe("plan for hosts", () => {
+  it("lets a host reply after the Headcount Lock", () => {
+    const invs = [inv("men", { locked_at: 900 })];
+    const ss = seats.slice(0, 2);
+    const r = plan(
+      formStateFromSubmission(form([["r.men", "decline"]]), invs, ss),
+      invs,
+      ss,
+      NOW,
+      { host: true },
+    );
+    assert.ok(r.ok);
+    assert.equal(r.plan.invitations[0].status, "declined");
+  });
+});

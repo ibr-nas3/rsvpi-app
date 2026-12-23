@@ -1,0 +1,3 @@
+# Copy to .dev.vars for local development. Never set ACCESS_DEV_EMAIL in production:
+# it is only honoured for requests to localhost, and lets you into /admin without Cloudflare Access.
+ACCESS_DEV_EMAIL=you@example.com

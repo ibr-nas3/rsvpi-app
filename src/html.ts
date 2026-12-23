@@ -60,7 +60,7 @@ button{font:600 17px/1 system-ui,sans-serif;background:var(--accent);color:light
 @media (prefers-reduced-motion:no-preference){.choices label{transition:border-color .15s,background .15s}}
 `;
 
-export function layout(lang: string, title: string, body: string): string {
+export function layout(lang: string, title: string, body: string, extraCss = ""): string {
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}" dir="${dir(lang)}">
 <head>
@@ -68,7 +68,7 @@ export function layout(lang: string, title: string, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>${esc(title)}</title>
-<style>${CSS}</style>
+<style>${CSS}${extraCss}</style>
 </head>
 <body>
 ${body}

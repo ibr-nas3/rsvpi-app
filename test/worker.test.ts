@@ -54,3 +54,36 @@ describe("unknown pages", () => {
     });
   }
 });
+
+describe("admin boundary", () => {
+  const forged = "eyJhbGciOiJSUzI1NiIsImtpZCI6ImsxIn0.eyJlbWFpbCI6ImF0dGFja2VyQGV4YW1wbGUuY29tIn0.c2ln";
+
+  it("the guest Worker never serves /admin, even with an Access header", async () => {
+    for (const path of ["/admin", "/admin/guests", "/admin/caterer.csv"]) {
+      const res = await get(path, { "cf-access-jwt-assertion": forged });
+      assert.equal(res.status, 404, path);
+    }
+  });
+
+  it("the admin Worker refuses requests without a valid Access token", async () => {
+    const env = { ROLE: "admin", ACCESS_TEAM_DOMAIN: "https://team.cloudflareaccess.com", ACCESS_AUD: "aud" };
+    for (const headers of [{}, { "cf-access-jwt-assertion": forged }] as Array<Record<string, string>>) {
+      const res = await worker.fetch(new Request("https://rsvpi-admin.example/admin/guests", { headers }), env);
+      assert.equal(res.status, 403);
+    }
+  });
+
+  it("the admin Worker ignores the dev email outside localhost", async () => {
+    const env = { ROLE: "admin", ACCESS_DEV_EMAIL: "dev@example.com" };
+    const res = await worker.fetch(new Request("https://rsvpi-admin.example/admin"), env);
+    assert.equal(res.status, 403);
+  });
+
+  it("the admin Worker serves nothing but /admin", async () => {
+    const env = { ROLE: "admin" };
+    assert.equal((await worker.fetch(new Request("https://rsvpi-admin.example/i/AAAAAAAAAAAAAAAAAAAAAAAA"), env)).status, 404);
+    const root = await worker.fetch(new Request("https://rsvpi-admin.example/"), env);
+    assert.equal(root.status, 302);
+    assert.equal(root.headers.get("location"), "/admin");
+  });
+});

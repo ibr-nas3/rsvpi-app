@@ -154,20 +154,22 @@ export function formStateFromSubmission(form: FormLike, invitations: InvitationR
 
 /**
  * Validate a submitted FormState and turn it into the updates to write.
- * Locked Invitations and Invitations with no choice made are left untouched.
+ * Invitations with no choice made are left untouched, and so are locked ones unless a host is replying.
  */
 export function plan(
   state: FormState,
   invitations: InvitationRow[],
   seats: SeatRow[],
   now: number,
+  opts: { host?: boolean } = {},
 ): { ok: true; plan: Plan } | { ok: false; errors: Errors } {
   const errors: Errors = {};
   const out: Plan = { seats: [], invitations: [] };
 
   for (const inv of invitations) {
     const f = state.invitations[inv.id];
-    if (!f || !f.choice || !isOpen(inv, now)) continue;
+    // Hosts may change an RSVP after the Headcount Lock; Contacts may not.
+    if (!f || !f.choice || (!opts.host && !isOpen(inv, now))) continue;
     if (f.message.length > LIMITS.message) errors[field.message(inv.id)] = "errTooLong";
     const mine = visibleSeats(seats, inv.id);
 

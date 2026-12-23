@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "node --test test/",
     "import": "node scripts/import-guests.ts",
-    "seed:local": "node scripts/import-guests.ts --wedding seed/wedding.json --guests seed/guests.csv"
+    "seed:local": "node scripts/import-guests.ts --wedding seed/wedding.json --guests seed/guests.csv",
+    "dev:admin": "wrangler dev --env admin --port 8788 --var GUEST_BASE_URL:http://localhost:8787",
+    "deploy:admin": "scripts/wrangler.sh deploy --env admin"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",

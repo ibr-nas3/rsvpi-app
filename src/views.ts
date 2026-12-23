@@ -28,8 +28,6 @@ export function personalPage(d: PersonalData, o: PageOpts): string {
   const fb = d.wedding.default_lang;
   const tz = d.wedding.timezone;
   const L = (key: StringKey, vars?: Record<string, string | number>) => esc(t(lang, key, vars));
-  const errFor = (name: string) => (errors[name] ? `<p class="err-text" id="e-${esc(name)}">${L(errors[name])}</p>` : "");
-  const invalid = (name: string) => (errors[name] ? ` aria-invalid="true" aria-describedby="e-${esc(name)}"` : "");
   const base = `/i/${encodeURIComponent(o.token)}`;
 
   const langs =
@@ -56,9 +54,32 @@ ${greeting ? `<p>${multiline(greeting)}</p>` : ""}
     if (msg) notes.push(`<p class="note"><b>${L("update")}:</b> ${multiline(msg)}</p>`);
   }
 
-  const anyOpen = d.invitations.some((inv) => isOpen(inv, now));
+  const giftText = d.wedding.gift_enabled ? pick(d.wedding.gift_text_i18n, lang, fb) : null;
+  const gift =
+    d.wedding.gift_enabled && d.wedding.gift_url
+      ? `<section class="card gift">${giftText ? `<p>${multiline(giftText)}</p>` : ""}<a href="${esc(d.wedding.gift_url)}" rel="noopener noreferrer" target="_blank">${L("gift")}</a></section>`
+      : "";
+
+  const form = rsvpForm(d, { lang, state, errors, now, action: `${base}?lang=${lang}` });
+
+  return layout(lang, t(lang, "pageTitle"), `${header}<main>${notes.join("")}${form}${gift}</main>`);
+}
+
+export type FormOpts = { lang: string; state: FormState; errors: Errors; now: number; action: string; host?: boolean };
+
+/** The RSVP cards and form. Guests can only answer open Invitations; a host (o.host) can answer any, compactly. */
+export function rsvpForm(d: PersonalData, o: FormOpts): string {
+  const { lang, errors, state, now } = o;
+  const fb = d.wedding.default_lang;
+  const tz = d.wedding.timezone;
+  const L = (key: StringKey, vars?: Record<string, string | number>) => esc(t(lang, key, vars));
+  const errFor = (name: string) => (errors[name] ? `<p class="err-text" id="e-${esc(name)}">${L(errors[name])}</p>` : "");
+  const invalid = (name: string) => (errors[name] ? ` aria-invalid="true" aria-describedby="e-${esc(name)}"` : "");
+
+  const anyOpen = o.host || d.invitations.some((inv) => isOpen(inv, now));
   const cards = d.invitations.map((inv) => {
-    const open = isOpen(inv, now);
+    const guestOpen = isOpen(inv, now);
+    const open = o.host || guestOpen;
     const f = state.invitations[inv.id];
     const seats = visibleSeats(d.seats, inv.id);
     const name = pick(inv.name_i18n, lang, fb) ?? "";
@@ -117,30 +138,22 @@ ${seats.length ? `<fieldset class="seats"><legend>${L("whoComing")}</legend>${se
     return `<section class="card" aria-labelledby="h-${esc(inv.id)}">
 <h2 id="h-${esc(inv.id)}">${esc(name)}</h2>
 <p class="meta"><b>${esc(fmtDate(inv.starts_at, lang, tz))}</b></p>
-${where ? `<p class="meta">${where}${inv.maps_url ? ` · <a href="${esc(inv.maps_url)}" rel="noopener noreferrer" target="_blank">${L("maps")}</a>` : ""}</p>` : ""}
-${details ? `<p>${multiline(details)}</p>` : ""}
-${directions ? `<p class="meta">${multiline(directions)}</p>` : ""}
-${children ? `<p class="meta">${multiline(children)}</p>` : ""}
+${o.host ? "" : where ? `<p class="meta">${where}${inv.maps_url ? ` · <a href="${esc(inv.maps_url)}" rel="noopener noreferrer" target="_blank">${L("maps")}</a>` : ""}</p>` : ""}
+${!o.host && details ? `<p>${multiline(details)}</p>` : ""}
+${!o.host && directions ? `<p class="meta">${multiline(directions)}</p>` : ""}
+${!o.host && children ? `<p class="meta">${multiline(children)}</p>` : ""}
 ${inv.needs_reconfirm && open ? `<p class="note err">${L("reconfirm")}</p>` : ""}
 <span class="status">${status}</span>
-${open ? `<p class="deadline">${L("replyBy", { date: fmtDate(inv.headcount_lock_at, lang, tz) })}</p>` : ""}
+${guestOpen ? `<p class="deadline">${L("replyBy", { date: fmtDate(inv.headcount_lock_at, lang, tz) })}</p>` : o.host ? `<p class="deadline">Replies are closed for guests. You can still change this reply.</p>` : ""}
 ${body}
 </section>`;
   });
 
-  const giftText = d.wedding.gift_enabled ? pick(d.wedding.gift_text_i18n, lang, fb) : null;
-  const gift =
-    d.wedding.gift_enabled && d.wedding.gift_url
-      ? `<section class="card gift">${giftText ? `<p>${multiline(giftText)}</p>` : ""}<a href="${esc(d.wedding.gift_url)}" rel="noopener noreferrer" target="_blank">${L("gift")}</a></section>`
-      : "";
-
-  const form = anyOpen
-    ? `<form method="post" action="${base}?lang=${esc(lang)}" novalidate>
+  const consentLabel = o.host ? "The guest agreed that dietary notes are shared with the caterer only." : t(lang, "consent");
+  if (!anyOpen) return cards.join("");
+  return `<form method="post" action="${esc(o.action)}" novalidate>
 ${cards.join("")}
-<label class="consent"><input type="checkbox" name="${field.consent}" value="1"${state.consent ? " checked" : ""}${invalid(field.consent)}> <span>${L("consent")}</span></label>${errFor(field.consent)}
-<button type="submit">${L("send")}</button>
-</form>`
-    : cards.join("");
-
-  return layout(lang, t(lang, "pageTitle"), `${header}<main>${notes.join("")}${form}${gift}</main>`);
+<label class="consent"><input type="checkbox" name="${field.consent}" value="1"${state.consent ? " checked" : ""}${invalid(field.consent)}> <span>${esc(consentLabel)}</span></label>${errFor(field.consent)}
+<button type="submit">${o.host ? "Save reply" : L("send")}</button>
+</form>`;
 }

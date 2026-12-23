@@ -5,9 +5,8 @@ import { formStateFromDb, formStateFromSubmission, plan, type Errors, type FormS
 import { htmlResponse as html, notFoundPage, uiLang } from "./html.ts";
 import { personalPage } from "./views.ts";
 
-export interface Env {
-  DB: D1Database;
-}
+export type { Env } from "./env.ts";
+import type { Env } from "./env.ts";
 
 function languagesOf(d: PersonalData): string[] {
   try {

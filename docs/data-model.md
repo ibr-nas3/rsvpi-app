@@ -1,6 +1,6 @@
 # Data model (D1)
 
-The schema is [`migrations/0001_init.sql`](../migrations/0001_init.sql). Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
+The schema is [`migrations/0001_init.sql`](../migrations/0001_init.sql), plus [`0002`](../migrations/0002_wedding_invite_settings.sql), which adds `wedding.invite_message_i18n` (tap-to-send text, with `{name}` and `{link}`) and `wedding.default_country_code`. Terms are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ```mermaid
 erDiagram
