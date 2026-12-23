@@ -2,7 +2,7 @@
 
 import type { AdminWedding, ContactDetail, EventRow, EventStats } from "./admin-db.ts";
 import { STATUS_FILTERS, type Guest, type GuestFilter } from "./admin-logic.ts";
-import { DESIGN_LIMITS, FONT_PAIRS, IMAGE_STYLES, ORNAMENTS, OPENINGS, PALETTES, VERSES, designField, type Design } from "./design.ts";
+import { DESIGN_LIMITS, FONT_PAIRS, IMAGE_STYLES, ORNAMENTS, OPENINGS, PALETTES, VERSES, designField, type CardSpec, type Design } from "./design.ts";
 import { esc, layout } from "./html.ts";
 import { dir, languageName, pick, type I18nMap } from "./i18n.ts";
 import type { Errors, FormState } from "./rsvp.ts";
@@ -86,6 +86,10 @@ h3{font-size:15px;line-height:1.3;margin:0 0 14px}
 .current-image{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin:8px 0 16px}.current-image img{max-height:220px;max-width:100%;border-radius:6px;border:1px solid var(--line)}
 .upload{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.upload label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
 input[type=file]{font:14px var(--sans);color:var(--ink)}
+.cards{display:grid;grid-template-columns:3fr 1fr;gap:16px;align-items:start;margin:12px 0}
+.cards figure{margin:0}.cards canvas{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:var(--field)}
+.cards figcaption{font-size:12px;color:var(--muted);margin-top:6px}
+form.inline{display:inline}button.linkish{background:none;border:0;padding:0;min-height:0;color:var(--accent);text-decoration:underline;font:inherit;width:auto;cursor:pointer}
 button.secondary{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .signin{max-width:420px;margin:0 auto;text-align:center}.signin .brand{margin-bottom:28px}.signin h1{font-size:24px;margin:0 0 8px}.signin p{color:var(--muted);margin:0}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 16px}}
@@ -352,6 +356,8 @@ export type DesignPageOpts = {
   errors: Record<string, string>;
   /** Whether image uploads are available (the R2 bucket is bound). */
   uploads: boolean;
+  /** What the Invite Card is drawn from, as saved (not the unsaved form). */
+  card: CardSpec;
 };
 
 export function designPage(s: Shell, o: DesignPageOpts, flash?: string): string {
@@ -429,6 +435,21 @@ ${o.uploads
     ? `<form method="post" action="/admin/design/image" enctype="multipart/form-data" class="upload"><label>${d.image ? "Replace with" : "Upload"}<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><button type="submit" class="inline-btn">Upload</button></form>${errors.image ? `<p class="err-text">${esc(errors.image)}</p>` : ""}`
     : `<p class="note">Image uploads aren't switched on for this site yet.</p>`}
 </section>`;
+  // JSON inside <script> must not be able to close the tag.
+  const spec = JSON.stringify(o.card).replace(/</g, "\\u003c");
+  const card = `<section class="card"><h2>Invite card</h2>
+<p class="sub">Drawn from your saved Design. It never names a guest. Use it as the picture under every WhatsApp invitation, or download it to share.</p>
+<div class="cards"><figure><canvas data-size="preview" width="1200" height="630" aria-label="Invite card, link preview size"></canvas><figcaption>Link preview · 1200 × 630</figcaption></figure>
+<figure class="story"><canvas data-size="story" width="1080" height="1920" aria-label="Invite card, story size"></canvas><figcaption>Story · 1080 × 1920</figcaption></figure></div>
+<div class="actions">
+${o.uploads ? `<button type="button" id="card-use">${d.card ? "Update link preview" : "Use as link preview"}</button>` : ""}
+<button type="button" class="secondary" data-download="preview">Download preview size</button>
+<button type="button" class="secondary" data-download="story">Download story size</button>
+</div>
+${d.card ? `<p class="sub">Guests' link previews show the saved card. <form method="post" action="/admin/design/card/remove" class="inline"><button type="submit" class="linkish">Stop using it</button></form></p>` : `<p class="sub">No link preview yet: WhatsApp shows the link without a picture.</p>`}
+<script type="application/json" id="card-spec">${spec}</script>
+<script src="/admin/design/card.js" defer></script>
+</section>`;
   // The upload is its own form (multipart), after the Theme/Wording form.
-  return shell(s, "Design", body + image, flash);
+  return shell(s, "Design", body + image + card, flash);
 }

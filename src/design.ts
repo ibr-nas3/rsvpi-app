@@ -63,6 +63,8 @@ export type Design = {
   /** An uploaded image (src/media.ts), shown at the top of the greeting; set by its own upload form. */
   image: DesignImage | null;
   imageStyle: ImageStyle;
+  /** The Invite Card (GLOSSARY.md): a PNG drawn from this Design, used as the link preview. Never names a Contact. */
+  card: DesignImage | null;
   opening: Opening;
   openingCustom: I18nMap;
   /** The line naming who invites, e.g. "Together with their families, Ahmad and Sara invite you…". */
@@ -78,6 +80,7 @@ export const DEFAULT_DESIGN: Design = {
   monogram: "",
   image: null,
   imageStyle: "card",
+  card: null,
   opening: "none",
   openingCustom: {},
   hosts: {},
@@ -132,6 +135,7 @@ export function parseDesign(json: string | null | undefined): Design {
     monogram: typeof v.monogram === "string" ? v.monogram.slice(0, DESIGN_LIMITS.monogram) : "",
     image: parseImage(v.image),
     imageStyle: oneOf(v.imageStyle, IMAGE_STYLES, DEFAULT_DESIGN.imageStyle),
+    card: parseImage(v.card),
     opening: oneOf(v.opening, OPENINGS, DEFAULT_DESIGN.opening),
     openingCustom: i18nMap(v.openingCustom),
     hosts: i18nMap(v.hosts),
@@ -184,6 +188,7 @@ export function designFromForm(
     monogram,
     image: current.image,
     imageStyle: oneOf(text(designField.imageStyle), IMAGE_STYLES, current.imageStyle),
+    card: current.card,
     opening: oneOf(text(designField.opening), OPENINGS, DEFAULT_DESIGN.opening),
     openingCustom: map(designField.openingCustom, DESIGN_LIMITS.line),
     hosts: map(designField.hosts, DESIGN_LIMITS.line),
@@ -224,4 +229,37 @@ export function themeCss(d: Design, scope = ":root"): string {
   return `${scope}{--bg:${p.bg};--card:${p.card};--field:${p.field};--ink:${p.ink};--muted:${p.muted};--line:${p.line};` +
     `--gold:${p.gold};--accent:${p.accent};--tint:${p.tint};--tint-ink:${p.tintInk};--ok:${p.ok};--ok-ink:${p.okInk};` +
     `--serif:${f.serif};--serif-weight:${f.weight};--serif-ar:${f.arabic};--serif-ar-weight:${f.arabicWeight}}`;
+}
+
+/** What the admin's browser needs to draw the Invite Card (src/card-script.ts). No Contact data. */
+export type CardSpec = {
+  rtl: boolean;
+  colors: { bg: string; card: string; ink: string; muted: string; gold: string; accent: string };
+  serif: string;
+  serifWeight: number;
+  arabic: string;
+  arabicWeight: number;
+  ornament: Ornament;
+  opening: string | null;
+  monogram: string;
+  headline: string;
+  dates: string;
+};
+
+export function cardSpec(d: Design, lang: string, rtl: boolean, headline: string, dates: string): CardSpec {
+  const p = PALETTES[d.palette].t;
+  const f = FONT_PAIRS[d.fonts];
+  return {
+    rtl,
+    colors: { bg: p.bg, card: p.card, ink: p.ink, muted: p.muted, gold: p.gold, accent: p.accent },
+    serif: f.serif,
+    serifWeight: f.weight,
+    arabic: f.arabic,
+    arabicWeight: f.arabicWeight,
+    ornament: d.ornament,
+    opening: openingLine(d, lang, lang)?.text ?? null,
+    monogram: d.monogram,
+    headline: pickMap(d.hosts, lang, lang) ?? headline,
+    dates,
+  };
 }

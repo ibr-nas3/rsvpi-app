@@ -24,7 +24,8 @@ import {
 } from "./admin-db.ts";
 import { catererCsv, filterGuests, seatChange, seatCount, type Guest } from "./admin-logic.ts";
 import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell } from "./admin-views.ts";
-import { designFromForm, parseDesign } from "./design.ts";
+import { CARD_JS } from "./card-script.ts";
+import { cardSpec, designFromForm, parseDesign, type Design } from "./design.ts";
 import { MEDIA_MAX_BYTES, mediaKey, sniffImage } from "./media.ts";
 import type { I18nMap } from "./i18n.ts";
 import { personalPage } from "./views.ts";
@@ -33,7 +34,8 @@ import type { Env } from "./env.ts";
 import { HEADERS, htmlResponse } from "./html.ts";
 import { normalizePhone } from "./phone.ts";
 import { formStateFromDb, formStateFromSubmission, plan } from "./rsvp.ts";
-import { uiLang } from "./html.ts";
+import { DESIGN_PAGE_CSP, uiLang } from "./html.ts";
+import { dir, t } from "./i18n.ts";
 import { inviteText, whatsappLink } from "./whatsapp.ts";
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -98,6 +100,11 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
     if (path === "/admin/caterer.csv") return caterer(ctx);
     if (path === "/admin/design") return designGet(ctx, url);
     if (path === "/admin/design/preview") return designPreview(ctx, request, url);
+    if (path === "/admin/design/card.js") {
+      return new Response(CARD_JS, {
+        headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+      });
+    }
     if (guest && !guest[2]) return guestDetail(ctx, guest[1], { flash: flashText(url.searchParams.get("saved")) });
   }
   if (request.method === "POST") {
@@ -105,6 +112,8 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
     if (path === "/admin/design") return designPost(ctx, await request.formData());
     if (path === "/admin/design/image") return imagePost(ctx, request);
     if (path === "/admin/design/image/remove") return imageRemove(ctx);
+    if (path === "/admin/design/card") return cardPost(ctx, request);
+    if (path === "/admin/design/card/remove") return cardRemove(ctx);
     if (guest?.[2] === "contact") return contactPost(ctx, guest[1], await request.formData());
     if (guest?.[2] === "seats") return seatsPost(ctx, guest[1], await request.formData());
     if (guest?.[2] === "rsvp") return rsvpPost(ctx, guest[1], await request.formData());
@@ -125,6 +134,8 @@ const FLASH: Record<string, string> = {
   design: "Design saved. Guests see it now.",
   image: "Image saved. Guests see it now.",
   "image-removed": "Image removed.",
+  card: "Invite card saved. New link previews show it.",
+  "card-removed": "Link previews no longer show the invite card.",
 };
 const flashText = (key: string | null) => (key ? FLASH[key] : undefined);
 
@@ -316,22 +327,63 @@ function parseI18n(json: string | null): I18nMap {
   }
 }
 
+/** The Invite Card's text: the Design's Wording in the Wedding's default language, and the Events' date span. */
+async function cardFor(ctx: Ctx, design: Design) {
+  const lang = ctx.wedding.default_lang;
+  const evs = await listEvents(ctx.db, ctx.wedding.id);
+  let dates = "";
+  if (evs.length) {
+    const first = new Date(Math.min(...evs.map((e) => e.starts_at)) * 1000);
+    const last = new Date(Math.max(...evs.map((e) => e.starts_at)) * 1000);
+    try {
+      dates = new Intl.DateTimeFormat(lang, { timeZone: ctx.wedding.timezone, day: "numeric", month: "long", year: "numeric" }).formatRange(first, last);
+    } catch {
+      dates = "";
+    }
+  }
+  return cardSpec(design, lang, dir(lang) === "rtl", t(lang, "pageTitle"), dates);
+}
+
 async function designGet(ctx: Ctx, url: URL | null, errors: Record<string, string> = {}, status = 200): Promise<Response> {
   const row = await weddingDesign(ctx.db, ctx.wedding.id);
+  const design = parseDesign(row?.design);
   return htmlResponse(
     designPage(
       ctx.shell("design"),
       {
-        design: parseDesign(row?.design),
+        design,
         greeting: parseI18n(row?.greeting_i18n ?? null),
         languages: languagesOf(ctx.wedding),
         errors,
         uploads: Boolean(ctx.env.MEDIA),
+        card: await cardFor(ctx, design),
       },
       url ? flashText(url.searchParams.get("saved")) : errors.image,
     ),
     status,
+    { "content-security-policy": DESIGN_PAGE_CSP },
   );
+}
+
+/** Save the Invite Card the Design page drew (PNG only) as the link preview. */
+async function cardPost(ctx: Ctx, request: Request): Promise<Response> {
+  const bucket = ctx.env.MEDIA;
+  if (!bucket) return new Response("Uploads aren't switched on", { status: 503 });
+  const file = (await request.formData()).get("card");
+  if (!(file instanceof File) || file.size === 0 || file.size > MEDIA_MAX_BYTES) return new Response("Bad card", { status: 422 });
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (sniffImage(bytes) !== "image/png") return new Response("Card must be a PNG", { status: 415 });
+  const key = mediaKey(ctx.wedding.id, "image/png");
+  await bucket.put(key, bytes, { httpMetadata: { contentType: "image/png" } });
+  const previous = await setDesignImage(ctx.db, ctx.wedding.id, { key, type: "image/png" }, "card");
+  if (previous) await bucket.delete(previous.key);
+  return redirect("/admin/design?saved=card");
+}
+
+async function cardRemove(ctx: Ctx): Promise<Response> {
+  const previous = await setDesignImage(ctx.db, ctx.wedding.id, null, "card");
+  if (previous && ctx.env.MEDIA) await ctx.env.MEDIA.delete(previous.key);
+  return redirect("/admin/design?saved=card-removed");
 }
 
 /** Upload the Design's image to R2. The type is read from the bytes; the old object is deleted. */
@@ -366,8 +418,13 @@ async function designPost(ctx: Ctx, form: FormData): Promise<Response> {
   const { design, greeting, errors } = designFromForm(form, languages, current);
   if (Object.keys(errors).length) {
     return htmlResponse(
-      designPage(ctx.shell("design"), { design, greeting, languages, errors, uploads: Boolean(ctx.env.MEDIA) }, "Some text is too long. See below."),
+      designPage(
+        ctx.shell("design"),
+        { design, greeting, languages, errors, uploads: Boolean(ctx.env.MEDIA), card: await cardFor(ctx, current) },
+        "Some text is too long. See below.",
+      ),
       422,
+      { "content-security-policy": DESIGN_PAGE_CSP },
     );
   }
   await saveDesign(ctx.db, ctx.wedding.id, design, greeting);

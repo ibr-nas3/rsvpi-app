@@ -376,11 +376,19 @@ export async function previewData(db: D1Database, weddingId: string, guestName: 
   };
 }
 
-/** Point the Design at a new image (or none); returns the previous image so its object can be deleted. */
-export async function setDesignImage(db: D1Database, weddingId: string, image: DesignImage | null): Promise<DesignImage | null> {
+/**
+ * Point the Design's image or Invite Card at a new object (or none).
+ * Returns the previous one so its R2 object can be deleted.
+ */
+export async function setDesignImage(
+  db: D1Database,
+  weddingId: string,
+  image: DesignImage | null,
+  slot: "image" | "card" = "image",
+): Promise<DesignImage | null> {
   const row = await weddingDesign(db, weddingId);
   const design = parseDesign(row?.design);
-  const previous = design.image;
-  await db.prepare("UPDATE wedding SET design = ? WHERE id = ?").bind(JSON.stringify({ ...design, image }), weddingId).run();
+  const previous = design[slot];
+  await db.prepare("UPDATE wedding SET design = ? WHERE id = ?").bind(JSON.stringify({ ...design, [slot]: image }), weddingId).run();
   return previous;
 }

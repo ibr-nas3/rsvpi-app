@@ -34,6 +34,8 @@ type PageOpts = {
   design?: Design;
   /** Where the language links and the form point; defaults to the Personal Link. */
   base?: string;
+  /** This site's origin, for the absolute link-preview image URL. */
+  origin?: string;
 };
 
 export function personalPage(d: PersonalData, o: PageOpts): string {
@@ -86,7 +88,14 @@ ${verse.length ? `<blockquote class="verse">${verse.map((v) => `<p lang="${esc(v
 
   const form = rsvpForm(d, { lang, state, errors, now, action: `${base}${join}lang=${lang}` });
 
-  return layout(lang, t(lang, "pageTitle"), `${header}<main>${notes.join("")}${form}${gift}</main>`, themeCss(design), `orn-${design.ornament}`);
+  // Link preview (WhatsApp, iMessage...): the Invite Card and the page title. Never the Contact's name.
+  const preview =
+    design.card && o.origin
+      ? `\n<meta property="og:type" content="website"><meta property="og:title" content="${L("pageTitle")}">` +
+        `<meta property="og:image" content="${esc(`${o.origin}/media/${design.card.key}`)}"><meta property="og:image:width" content="1200">` +
+        `<meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`
+      : "";
+  return layout(lang, t(lang, "pageTitle"), `${header}<main>${notes.join("")}${form}${gift}</main>`, themeCss(design), `orn-${design.ornament}`, preview);
 }
 
 export type FormOpts = { lang: string; state: FormState; errors: Errors; now: number; action: string; host?: boolean };

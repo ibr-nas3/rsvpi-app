@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEFAULT_DESIGN, designFromForm, openingLine, parseDesign, themeCss, verseLines } from "../src/design.ts";
+import { DEFAULT_DESIGN, cardSpec, designFromForm, openingLine, parseDesign, themeCss, verseLines } from "../src/design.ts";
 
 const form = (entries: Record<string, string>) => {
   const f = new FormData();
@@ -75,5 +75,16 @@ describe("Design image", () => {
     const current = { ...DEFAULT_DESIGN, image: { key, type: "image/png" } };
     assert.deepEqual(designFromForm(form({ palette: "blush", imageStyle: "emblem" }), ["en"], current).design.image, current.image);
     assert.equal(designFromForm(form({ imageStyle: "emblem" }), ["en"], current).design.imageStyle, "emblem");
+  });
+});
+
+describe("cardSpec", () => {
+  it("draws from the Design and Wording, falling back to a generic headline", () => {
+    const d = { ...DEFAULT_DESIGN, monogram: "A & S", opening: "bismillah" as const, hosts: { en: { text: "Ahmad and Sara invite you", status: "published" } } };
+    const spec = cardSpec(d, "en", false, "Your invitation", "10 – 17 April 2027");
+    assert.equal(spec.headline, "Ahmad and Sara invite you");
+    assert.equal(spec.monogram, "A & S");
+    assert.ok(spec.opening);
+    assert.equal(cardSpec(DEFAULT_DESIGN, "en", false, "Your invitation", "").headline, "Your invitation");
   });
 });

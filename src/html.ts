@@ -134,14 +134,14 @@ html[dir=rtl] .gift a{letter-spacing:0;font-size:15px}
 @media (hover:hover){button:hover{opacity:.88}.choices label:not(:has(:checked)):hover,.flags label:hover{border-color:var(--gold)}.gift a:hover{background:var(--ink);color:var(--bg)}.langs a:hover{color:var(--ink)}}
 `;
 
-export function layout(lang: string, title: string, body: string, extraCss = "", bodyClass = ""): string {
+export function layout(lang: string, title: string, body: string, extraCss = "", bodyClass = "", head = ""): string {
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}" dir="${dir(lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>${esc(title)}</title>
+<title>${esc(title)}</title>${head}
 <style>${CSS}${extraCss}</style>
 </head>
 <body${bodyClass ? ` class="${esc(bodyClass)}"` : ""}>
@@ -161,7 +161,12 @@ export const HEADERS = {
     "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 
-export const htmlResponse = (body: string, status = 200) => new Response(body, { status, headers: HEADERS });
+export const htmlResponse = (body: string, status = 200, headers: Record<string, string> = {}) =>
+  new Response(body, { status, headers: { ...HEADERS, ...headers } });
+
+/** The admin's Design page runs one same-origin script (src/card-script.ts) that draws and uploads the Invite Card. */
+export const DESIGN_PAGE_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 /** Languages the app has UI strings for; the first is the fallback. */
 export const UI_LANGS = ["en", "ar"];
