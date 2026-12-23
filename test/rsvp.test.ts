@@ -191,3 +191,47 @@ describe("plan for hosts", () => {
     assert.equal(r.plan.invitations[0].status, "declined");
   });
 });
+
+describe("guest-count dropdowns", () => {
+  it("confirms the first N adult and child Seats from the chosen counts", () => {
+    const r = run([
+      ["r.women", "accept"],
+      ["na.women", "1"],
+      ["nc.women", "2"],
+      ["n.w2", "Lina"],
+      ["n.w4", "ignored: not coming"],
+    ]);
+    assert.ok(r.ok);
+    const status = Object.fromEntries(r.plan.seats.map((u) => [u.seatId, [u.status, u.name]]));
+    assert.deepEqual(status, {
+      w1: ["confirmed", null],
+      w2: ["confirmed", "Lina"],
+      w3: ["confirmed", null],
+      w4: ["released", null],
+    });
+  });
+
+  it("fills already-confirmed Seats first, so a changed count keeps their names", () => {
+    const ss = [seat("m1", "men", "adult"), seat("m2", "men", "adult", { status: "confirmed", attendee_name: "Huda" })];
+    const r = plan(formStateFromSubmission(form([["r.men", "accept"], ["na.men", "1"]]), [inv("men")], ss), [inv("men")], ss, NOW);
+    assert.ok(r.ok);
+    assert.deepEqual(
+      r.plan.seats.map((u) => [u.seatId, u.status]),
+      [["m2", "confirmed"], ["m1", "released"]],
+    );
+  });
+
+  it("caps a count above the allotment and rejects zero people when accepting", () => {
+    const over = run([["r.men", "accept"], ["na.men", "9"]]);
+    assert.ok(over.ok);
+    assert.equal(over.plan.seats.filter((u) => u.status === "confirmed").length, 2);
+    const none = run([["r.women", "accept"], ["na.women", "0"], ["nc.women", "0"]]);
+    assert.ok(!none.ok);
+    assert.equal(none.errors["r.women"], "errPickOne");
+  });
+
+  it("ignores counts that aren't small whole numbers", () => {
+    const r = run([["r.men", "accept"], ["na.men", "-1"]]);
+    assert.ok(!r.ok);
+  });
+});

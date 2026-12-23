@@ -77,7 +77,13 @@ input[type=radio],input[type=checkbox]{width:18px;height:18px;accent-color:var(-
 .seat:last-child{padding-bottom:0}
 .check{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-weight:500}
 .check span{color:var(--muted);font-weight:400}
-.details{display:grid;gap:10px;padding-inline-start:30px;margin-top:6px}
+.details{display:grid;gap:10px;margin-top:8px}
+.seat-h{margin:0;font-weight:500}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:0 0 8px}
+.counts label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.counts select{font:500 17px/1.3 var(--sans);color:var(--ink);background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236f6a62' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 16px center;border:1px solid var(--line);border-radius:4px;padding:13px 44px 13px 16px;width:100%;min-height:54px;appearance:none;cursor:pointer}
+html[dir=rtl] .counts select{background-position:left 16px center;padding:13px 16px 13px 44px}
+.counts select:focus{border-color:var(--ink);outline:0;box-shadow:0 0 0 3px var(--tint)}
 .details label,.msg label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
 input[type=text],textarea{font:16px/1.4 var(--sans);color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:4px;padding:12px 14px;width:100%}
 textarea{min-height:100px;resize:vertical}
@@ -104,7 +110,6 @@ html[dir=rtl] .gift p{font:400 20px/1.7 Amiri,var(--serif)}
 .gift a{display:inline-flex;align-items:center;min-height:48px;padding:12px 28px;border-radius:4px;border:1px solid var(--ink);color:var(--ink);text-decoration:none;font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase}
 html[dir=rtl] .gift a{letter-spacing:0;font-size:15px}
 .card:has(.choice-decline:checked) .seats{display:none}
-.seat:has(.coming:not(:checked)) .details{display:none}
 @media (prefers-reduced-motion:no-preference){.choices label,.flags label,.langs a,button,.gift a{transition:background .2s,border-color .2s,color .2s,opacity .2s}}
 @media (hover:hover){button:hover{opacity:.88}.choices label:not(:has(:checked)):hover,.flags label:hover{border-color:var(--gold)}.gift a:hover{background:var(--ink);color:var(--bg)}.langs a:hover{color:var(--ink)}}
 `;

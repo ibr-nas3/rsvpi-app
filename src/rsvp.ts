@@ -62,6 +62,10 @@ export type Plan = { seats: SeatUpdate[]; invitations: InvitationUpdate[] };
 export const field = {
   choice: (inv: string) => `r.${inv}`,
   message: (inv: string) => `m.${inv}`,
+  /** How many adult / child Seats are coming (the guest-count dropdowns). */
+  adults: (inv: string) => `na.${inv}`,
+  children: (inv: string) => `nc.${inv}`,
+  /** Per-Seat checkbox: the form before the dropdowns; still read if a count is missing. */
   coming: (seat: string) => `c.${seat}`,
   name: (seat: string) => `n.${seat}`,
   flags: (seat: string) => `d.${seat}`,
@@ -84,6 +88,18 @@ export function visibleSeats(seats: SeatRow[], invitationId: string): SeatRow[] 
   );
 }
 
+/**
+ * The order Seats are shown and filled: adults, then children; within each kind, confirmed Seats first.
+ * The guest-count dropdowns confirm the first N of each kind in this order, so the view and the parser must agree.
+ */
+export function orderedSeats(seats: SeatRow[], invitationId: string): SeatRow[] {
+  const rank = (s: SeatRow) => (s.kind === "adult" ? 0 : 2) + (s.status === "confirmed" ? 0 : 1);
+  return visibleSeats(seats, invitationId)
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i)
+    .map((x) => x.s);
+}
+
 function parseFlags(json: string | null): DietaryFlag[] {
   if (!json) return [];
   try {
@@ -98,7 +114,7 @@ function parseFlags(json: string | null): DietaryFlag[] {
 export function formStateFromDb(invitations: InvitationRow[], seats: SeatRow[]): FormState {
   const state: FormState = { invitations: {}, consent: seats.some((s) => s.dietary_consent_at !== null) };
   for (const inv of invitations) {
-    const mine = visibleSeats(seats, inv.id);
+    const mine = orderedSeats(seats, inv.id);
     const form: InvitationForm = {
       choice: inv.status === "responded" ? "accept" : inv.status === "declined" ? "decline" : null,
       message: inv.message_to_couple ?? "",
@@ -136,9 +152,17 @@ export function formStateFromSubmission(form: FormLike, invitations: InvitationR
       message: text(form, field.message(inv.id)),
       seats: {},
     };
-    for (const s of visibleSeats(seats, inv.id)) {
+    const count = (name: string) => {
+      const v = text(form, name);
+      return /^\d{1,2}$/.test(v) ? Number(v) : null;
+    };
+    const counts = { adult: count(field.adults(inv.id)), child: count(field.children(inv.id)) };
+    const seen = { adult: 0, child: 0 };
+    for (const s of orderedSeats(seats, inv.id)) {
+      const index = seen[s.kind]++;
+      const n = counts[s.kind];
       f.seats[s.id] = {
-        coming: text(form, field.coming(s.id)) === "1",
+        coming: n !== null ? index < n : text(form, field.coming(s.id)) === "1",
         name: text(form, field.name(s.id)),
         flags: form
           .getAll(field.flags(s.id))
@@ -171,7 +195,7 @@ export function plan(
     // Hosts may change an RSVP after the Headcount Lock; Contacts may not.
     if (!f || !f.choice || (!opts.host && !isOpen(inv, now))) continue;
     if (f.message.length > LIMITS.message) errors[field.message(inv.id)] = "errTooLong";
-    const mine = visibleSeats(seats, inv.id);
+    const mine = orderedSeats(seats, inv.id);
 
     if (f.choice === "decline") {
       for (const s of mine) out.seats.push(released(s, "declined"));

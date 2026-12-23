@@ -3,7 +3,7 @@
 import type { PersonalData } from "./db.ts";
 import { esc, layout, multiline } from "./html.ts";
 import { languageName, pick, t, type StringKey } from "./i18n.ts";
-import { DIETARY_FLAGS, LIMITS, field, isOpen, visibleSeats, type Errors, type FormState } from "./rsvp.ts";
+import { DIETARY_FLAGS, LIMITS, field, isOpen, orderedSeats, visibleSeats, type Errors, type FormState, type SeatRow } from "./rsvp.ts";
 
 function fmtDate(ts: number, lang: string, tz: string): string {
   try {
@@ -77,6 +77,7 @@ export function rsvpForm(d: PersonalData, o: FormOpts): string {
   const invalid = (name: string) => (errors[name] ? ` aria-invalid="true" aria-describedby="e-${esc(name)}"` : "");
 
   const anyOpen = o.host || d.invitations.some((inv) => isOpen(inv, now));
+  const maxPerKind = { adult: 0, child: 0 };
   const cards = d.invitations.map((inv) => {
     const guestOpen = isOpen(inv, now);
     const open = o.host || guestOpen;
@@ -101,18 +102,17 @@ export function rsvpForm(d: PersonalData, o: FormOpts): string {
 
     let body = "";
     if (open && f) {
-      const n = { adult: 0, child: 0 };
-      const seatRows = seats
-        .map((s) => {
-          const sf = f.seats[s.id];
-          const label = s.kind === "adult" ? L("adult", { n: ++n.adult }) : L("child", { n: ++n.child });
-          const flagBoxes = DIETARY_FLAGS.map(
-            (fl) =>
-              `<label><input type="checkbox" name="${field.flags(s.id)}" value="${fl}"${sf.flags.includes(fl) ? " checked" : ""}> ${L(fl)}</label>`,
-          ).join("");
-          const dietOpen = sf.flags.length > 0 || sf.note !== "" || errors[field.note(s.id)] ? " open" : "";
-          return `<div class="seat">
-<label class="check"><input type="checkbox" class="coming" name="${field.coming(s.id)}" value="1"${sf.coming ? " checked" : ""}> ${label} <span>· ${L("coming")}</span></label>
+      const ordered = orderedSeats(d.seats, inv.id);
+      const seatBlock = (s: SeatRow, n: number) => {
+        const sf = f.seats[s.id];
+        const label = s.kind === "adult" ? L("adult", { n }) : L("child", { n });
+        const flagBoxes = DIETARY_FLAGS.map(
+          (fl) =>
+            `<label><input type="checkbox" name="${field.flags(s.id)}" value="${fl}"${sf.flags.includes(fl) ? " checked" : ""}> ${L(fl)}</label>`,
+        ).join("");
+        const dietOpen = sf.flags.length > 0 || sf.note !== "" || errors[field.note(s.id)] ? " open" : "";
+        return `<div class="seat">
+<p class="seat-h">${label}</p>
 <div class="details">
 <label>${L("name")}<input type="text" name="${field.name(s.id)}" value="${esc(sf.name)}" maxlength="${LIMITS.name}" autocomplete="off"${invalid(field.name(s.id))}></label>${errFor(field.name(s.id))}
 ${s.kind === "child" ? `<label class="inline"><input type="checkbox" name="${field.infant(s.id)}" value="1"${sf.infant ? " checked" : ""}> ${L("infant")}</label>` : ""}
@@ -121,15 +121,31 @@ ${s.kind === "child" ? `<label class="inline"><input type="checkbox" name="${fie
 <label>${L("dietaryNote")}<input type="text" name="${field.note(s.id)}" value="${esc(sf.note)}" maxlength="${LIMITS.note}" autocomplete="off"${invalid(field.note(s.id))}></label>${errFor(field.note(s.id))}
 </details>
 </div></div>`;
+      };
+      // One dropdown per kind, 0..allotment; it confirms the first N Seats of that kind (orderedSeats).
+      const kinds = (["adult", "child"] as const)
+        .map((kind) => {
+          const mine = ordered.filter((s) => s.kind === kind);
+          if (!mine.length) return null;
+          const chosen = mine.filter((s) => f.seats[s.id]?.coming).length;
+          const name = kind === "adult" ? field.adults(inv.id) : field.children(inv.id);
+          const options = Array.from({ length: mine.length + 1 }, (_, v) => `<option value="${v}"${v === chosen ? " selected" : ""}>${v}</option>`).join("");
+          return {
+            kind,
+            count: mine.length,
+            select: `<label>${L(kind === "adult" ? "adultsCount" : "childrenCount")}<select name="${name}" class="count-${kind}">${options}</select></label>`,
+            blocks: `<div class="seats-${kind}">${mine.map((s, i) => seatBlock(s, i + 1)).join("")}</div>`,
+          };
         })
-        .join("");
+        .filter((k) => k !== null);
 
       body = `<fieldset><legend class="sr">${esc(name)}</legend><div class="choices">
 <label><input type="radio" name="${field.choice(inv.id)}" value="accept"${f.choice === "accept" ? " checked" : ""}${invalid(field.choice(inv.id))}> ${L("accept")}</label>
 <label><input type="radio" class="choice-decline" name="${field.choice(inv.id)}" value="decline"${f.choice === "decline" ? " checked" : ""}> ${L("decline")}</label>
 </div>${errFor(field.choice(inv.id))}</fieldset>
-${seats.length ? `<fieldset class="seats"><legend>${L("whoComing")}</legend>${seatRows}</fieldset>` : ""}
+${kinds.length ? `<fieldset class="seats"><legend>${L("whoComing")}</legend><div class="counts">${kinds.map((k) => k.select).join("")}</div>${kinds.map((k) => k.blocks).join("")}</fieldset>` : ""}
 <div class="msg"><label>${L("message")}<textarea name="${field.message(inv.id)}" maxlength="${LIMITS.message}"${invalid(field.message(inv.id))}>${esc(f.message)}</textarea></label>${errFor(field.message(inv.id))}</div>`;
+      for (const k of kinds) maxPerKind[k.kind] = Math.max(maxPerKind[k.kind], k.count);
     } else if (!open) {
       const names = confirmed.map((s) => s.attendee_name).filter(Boolean);
       body = `<p class="deadline">${L("closed")}</p>${names.length ? `<ul class="closed-list">${names.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`;
@@ -151,9 +167,23 @@ ${body}
 
   const consentLabel = o.host ? "The guest agreed that dietary notes are shared with the caterer only." : t(lang, "consent");
   if (!anyOpen) return cards.join("");
-  return `<form method="post" action="${esc(o.action)}" novalidate>
+  return `${countStyles(maxPerKind)}<form method="post" action="${esc(o.action)}" novalidate>
 ${cards.join("")}
 <label class="consent"><input type="checkbox" name="${field.consent}" value="1"${state.consent ? " checked" : ""}${invalid(field.consent)}> <span>${esc(consentLabel)}</span></label>${errFor(field.consent)}
 <button type="submit">${o.host ? "Save reply" : L("send")}</button>
 </form>`;
+}
+
+/**
+ * Show only as many name blocks as the dropdown says are coming, without JavaScript:
+ * when the chosen count is v, hide the blocks after the v-th. One rule per possible value.
+ */
+function countStyles(max: { adult: number; child: number }): string {
+  const rules = (["adult", "child"] as const).flatMap((kind) =>
+    Array.from(
+      { length: max[kind] },
+      (_, v) => `.card:has(.count-${kind} option[value="${v}"]:checked) .seats-${kind}>.seat:nth-child(n+${v + 1})`,
+    ),
+  );
+  return rules.length ? `<style>${rules.join(",")}{display:none}</style>` : "";
 }
