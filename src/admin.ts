@@ -24,11 +24,12 @@ import {
   type SeatPlan,
 } from "./admin-db.ts";
 import { catererCsv, filterGuests, seatChange, seatCount, type Guest } from "./admin-logic.ts";
-import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell } from "./admin-views.ts";
+import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell, reservePage } from "./admin-views.ts";
 import { CARD_JS } from "./card-script.ts";
 import { applyTemplate, cardSpec, designFromForm, isTemplate, parseDesign, TEMPLATES, type Design } from "./design.ts";
 import { MEDIA_MAX_BYTES, mediaKey, sniffImage } from "./media.ts";
 import { printPage, type PrintEvent, type PrintGuest } from "./print.ts";
+import { REPLY_WINDOWS, RESERVE_MAX_SEATS, addReserve, inviteFromReserve, removeReserve, replyByFor, reserveEntries } from "./reserve.ts";
 import type { I18nMap } from "./i18n.ts";
 import { personalPage } from "./views.ts";
 import { savePlan } from "./db.ts";
@@ -94,9 +95,11 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
 
   const path = url.pathname.replace(/\/+$/, "") || "/admin";
   const guest = /^\/admin\/guests\/([0-9a-f-]{36})(?:\/(contact|seats|rsvp|rotate))?$/.exec(path);
+  const reserve = /^\/admin\/reserve\/([0-9a-f-]{36})\/(invite|remove)$/.exec(path);
 
   if (request.method === "GET" || request.method === "HEAD") {
-    if (path === "/admin") return htmlResponse(overviewPage(ctx.shell("overview"), await eventStats(ctx.db, wedding.id), now()));
+    if (path === "/admin") return overview(ctx);
+    if (path === "/admin/reserve") return reserveGet(ctx, url);
     if (path === "/admin/guests") return guestList(ctx, url);
     if (path === "/admin/guests/new") return newGuestForm(ctx, {});
     if (path === "/admin/print") return printInvitations(ctx, url);
@@ -112,6 +115,12 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
   }
   if (request.method === "POST") {
     if (path === "/admin/guests/new") return createGuestPost(ctx, await request.formData());
+    if (path === "/admin/reserve/add") return reserveAdd(ctx, await request.formData());
+    if (reserve?.[2] === "invite") return reserveInvite(ctx, reserve[1], await request.formData());
+    if (reserve?.[2] === "remove") {
+      await removeReserve(ctx.db, wedding.id, reserve[1]);
+      return redirect("/admin/reserve?saved=reserve-removed");
+    }
     if (path === "/admin/design") return designPost(ctx, await request.formData());
     if (path === "/admin/design/image") return imagePost(ctx, request);
     if (path === "/admin/design/image/remove") return imageRemove(ctx);
@@ -131,6 +140,10 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
 
 const FLASH: Record<string, string> = {
   created: "Guest added. Send them their link below.",
+  reserved: "Guest added to the Reserve List.",
+  "reserve-added": "Added to the Reserve List.",
+  "reserve-removed": "Removed from the Reserve List.",
+  invited: "Invited from the Reserve List. Send them their link below; their reply window has started.",
   contact: "Contact saved.",
   seats: "Seats saved.",
   rsvp: "Reply saved.",
@@ -336,8 +349,69 @@ async function createGuestPost(ctx: Ctx, form: FormData): Promise<Response> {
     if (e instanceof ConflictError) return newGuestForm(ctx, { values: formValues(form), error: e.message }, 409);
     throw e;
   }
+  if (form.get("reserve") === "1") {
+    for (const p of seats.plans) {
+      await addReserve(ctx.db, ctx.wedding.id, { contactId: id, eventId: p.eventId, adults: p.add.adult, children: p.add.child, priority: 0, note: null });
+    }
+    return redirect(`/admin/guests/${id}?saved=reserved`);
+  }
   await applySeatPlans(ctx.db, ctx.wedding.id, id, r.value.hostGroupId, seats.plans);
   return redirect(`/admin/guests/${id}?saved=created`);
+}
+
+// ---------------------------------------------------------------------------
+// Overview and Reserve List
+// ---------------------------------------------------------------------------
+
+async function overview(ctx: Ctx): Promise<Response> {
+  const [stats, entries] = await Promise.all([eventStats(ctx.db, ctx.wedding.id), reserveEntries(ctx.db, ctx.wedding.id)]);
+  const waiting = new Map<string, number>();
+  for (const r of entries) waiting.set(r.event_id, (waiting.get(r.event_id) ?? 0) + 1);
+  return htmlResponse(overviewPage(ctx.shell("overview"), stats, now(), waiting));
+}
+
+async function reserveGet(ctx: Ctx, url: URL | null, error?: string, status = 200): Promise<Response> {
+  const [stats, entries, all] = await Promise.all([eventStats(ctx.db, ctx.wedding.id), reserveEntries(ctx.db, ctx.wedding.id), listGuests(ctx.db, ctx.wedding.id)]);
+  const contacts = all.map((g) => ({ id: g.id, name: g.name, invitedTo: g.invitations.map((i) => i.eventId) }));
+  return htmlResponse(
+    reservePage(ctx.shell("reserve"), { stats, entries, contacts, now: now(), error }, url ? flashText(url.searchParams.get("saved")) : undefined),
+    status,
+  );
+}
+
+async function reserveAdd(ctx: Ctx, form: FormData): Promise<Response> {
+  const n = (k: string, max: number) => {
+    const v = String(form.get(k) ?? "0").trim();
+    return /^\d{1,3}$/.test(v) && Number(v) <= max ? Number(v) : null;
+  };
+  const adults = n("adults", RESERVE_MAX_SEATS);
+  const children = n("children", RESERVE_MAX_SEATS);
+  const priority = n("priority", 999);
+  if (adults === null || children === null || priority === null) return reserveGet(ctx, null, "Use whole numbers for Seats and order.", 422);
+  if (adults + children === 0) return reserveGet(ctx, null, "Give them at least one Seat.", 422);
+  const note = String(form.get("note") ?? "").trim().slice(0, 200) || null;
+  const ok = await addReserve(ctx.db, ctx.wedding.id, {
+    contactId: String(form.get("contact") ?? ""),
+    eventId: String(form.get("event") ?? ""),
+    adults,
+    children,
+    priority,
+    note,
+  });
+  if (!ok) return reserveGet(ctx, null, "That guest is already invited to this Event. Change their Seats on their page instead.", 409);
+  return redirect("/admin/reserve?saved=reserve-added");
+}
+
+async function reserveInvite(ctx: Ctx, entryId: string, form: FormData): Promise<Response> {
+  const entry = (await reserveEntries(ctx.db, ctx.wedding.id)).find((r) => r.id === entryId);
+  const ev = entry && (await listEvents(ctx.db, ctx.wedding.id)).find((e) => e.id === entry.event_id);
+  if (!entry || !ev) return reserveGet(ctx, null, "That Reserve List entry no longer exists.", 404);
+  const days = Number(form.get("days") ?? 3);
+  const deadline = replyByFor(ev, now(), (REPLY_WINDOWS as readonly number[]).includes(days) ? days : 3);
+  if (!deadline) return reserveGet(ctx, null, "This Event starts too soon to send a new invitation.", 422);
+  const contactId = await inviteFromReserve(ctx.db, ctx.wedding.id, entryId, deadline.replyBy);
+  if (!contactId) return reserveGet(ctx, null, "That guest was already invited to this Event.", 409);
+  return redirect(`/admin/guests/${contactId}?saved=invited`);
 }
 
 async function caterer(ctx: Ctx): Promise<Response> {

@@ -41,6 +41,13 @@ export type EventStats = EventRow & {
   confirmed_children: number;
   unanswered: number;
   dietary: number;
+  /** Seats Released by the Headcount Lock (never answered). */
+  released_at_lock: number;
+  /** Seats Released by guests: fewer than offered, or declined. */
+  released_by_guests: number;
+  /** Seats ever offered, Released or not (for the share the lock released). */
+  offered: number;
+  attended: number | null;
 };
 
 export async function events(db: D1Database, weddingId: string): Promise<EventRow[]> {
@@ -58,8 +65,11 @@ export async function events(db: D1Database, weddingId: string): Promise<EventRo
 export async function eventStats(db: D1Database, weddingId: string): Promise<EventStats[]> {
   const { results } = await db
     .prepare(
-      `SELECT e.id, e.occasion_id, e.name_i18n, e.starts_at, e.capacity, e.headcount_lock_at, e.locked_at,
+      `SELECT e.id, e.occasion_id, e.name_i18n, e.starts_at, e.capacity, e.headcount_lock_at, e.locked_at, e.attended,
               count(DISTINCT i.id) AS invitations,
+              coalesce(sum(s.status = 'released' AND s.released_reason = 'headcount_lock'), 0) AS released_at_lock,
+              coalesce(sum(s.status = 'released' AND s.released_reason IN ('contact', 'declined')), 0) AS released_by_guests,
+              count(s.id) AS offered,
               count(DISTINCT CASE WHEN i.status = 'pending' THEN i.id END) AS pending,
               count(DISTINCT CASE WHEN i.status = 'declined' THEN i.id END) AS declined,
               coalesce(sum(s.status <> 'released'), 0) AS allocated,
@@ -240,6 +250,8 @@ export async function applySeatPlans(db: D1Database, weddingId: string, contactI
           )
           .bind(invId, weddingId, contactId, p.eventId, hostGroupId, token(18)),
       );
+      // Invited directly: they no longer wait on this Event's Reserve List.
+      stmts.push(db.prepare("DELETE FROM reserve_entry WHERE contact_id = ? AND event_id = ? AND wedding_id = ?").bind(contactId, p.eventId, weddingId));
     }
     for (const id of p.remove) {
       stmts.push(

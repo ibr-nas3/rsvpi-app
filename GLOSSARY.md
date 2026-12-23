@@ -21,7 +21,7 @@ A revocable read-only link that shows one Host Group's Invitations and RSVPs to 
 _Avoid_: Viewer access, Guest admin
 
 **Reserve List**:
-Contacts the hosts would invite if Seats free up, visible only to hosts. Guests never see it or join it themselves.
+Contacts the hosts would invite to an Event if Seats free up, each with the Seats they'd get, visible only to hosts. Guests never see it or join it themselves. A Contact invited from it after the Headcount Lock gets a short reply window of their own.
 _Avoid_: Waitlist, B-list
 
 ## Events

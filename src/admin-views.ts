@@ -20,6 +20,7 @@ import {
 } from "./design.ts";
 import { ORNAMENT, ORNAMENT_STAR, esc, layout } from "./html.ts";
 import { dir, languageName, pick, type I18nMap } from "./i18n.ts";
+import { REPLY_WINDOWS, RESERVE_MAX_SEATS, freeSeats, replyByFor, reservePrompt, type ReserveEntry } from "./reserve.ts";
 import type { Errors, FormState } from "./rsvp.ts";
 import { rsvpForm } from "./views.ts";
 
@@ -123,6 +124,10 @@ form.inline{display:inline}button.linkish{background:none;border:0;padding:0;min
 .tpl-actions{display:flex;align-items:center;gap:14px;margin-top:10px}
 .tpl-actions button{min-height:36px;padding:6px 16px;width:auto}.tpl-actions button:disabled{opacity:.45;cursor:default}
 .tpl-actions a{font-size:13px;color:var(--ink)}
+.prompt{margin:12px 0 0;padding:10px 12px;border-radius:6px;background:#f7f1e6;border:1px solid #e7d9bf;font-size:14px}.prompt a{font-weight:600;color:var(--ink)}
+.inline-form{display:inline-flex;gap:8px;align-items:center;margin-inline-end:12px}.inline-form select{min-height:36px;width:auto}
+.actions-cell{white-space:nowrap}.warn-chip{background:#fbeaea;color:#8a2c2c}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+label.check{display:flex;gap:10px;align-items:center;font-size:14px}label.check input{width:auto;min-height:0}
 button.secondary{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .signin{max-width:420px;margin:0 auto;text-align:center}.signin .brand{margin-bottom:28px}.signin h1{font-size:24px;margin:0 0 8px}.signin p{color:var(--muted);margin:0}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 16px}}
@@ -151,6 +156,7 @@ export function shell(s: Shell, title: string, body: string, flash?: string): st
     ["overview", "/admin", "Overview"],
     ["guests", "/admin/guests", "Guests"],
     ["new", "/admin/guests/new", "Add guest"],
+    ["reserve", "/admin/reserve", "Reserve list"],
     ["design", "/admin/design", "Design"],
     ["caterer", "/admin/caterer.csv", "Caterer export"],
   ]
@@ -181,7 +187,7 @@ export function messagePage(title: string, text: string): string {
 // Overview
 // ---------------------------------------------------------------------------
 
-export function overviewPage(s: Shell, stats: EventStats[], now: number): string {
+export function overviewPage(s: Shell, stats: EventStats[], now: number, waiting: Map<string, number> = new Map()): string {
   const pct = (n: number, of: number) => (of > 0 ? Math.min(100, (n / of) * 100) : 0);
   const cards = stats.map((e) => {
     const scale = Math.max(e.capacity ?? 0, e.allocated, 1);
@@ -196,7 +202,8 @@ export function overviewPage(s: Shell, stats: EventStats[], now: number): string
 <span class="c" style="width:${pct(e.confirmed, scale)}%"></span><span class="u" style="width:${pct(e.unanswered, scale)}%"></span></div>
 <div class="legend"><span><i class="dot c"></i>${e.confirmed} confirmed</span><span><i class="dot u"></i>${e.unanswered} Seats awaiting reply</span></div>
 ${over ? `<p class="warn">${e.allocated} Seats allocated, over the capacity of ${e.capacity}.</p>` : ""}
-<p class="sub foot">${e.invitations} invitations · <a href="/admin/guests?event=${esc(e.id)}&amp;status=pending">${e.pending} not answered</a> · ${e.declined} declined · ${e.dietary} with dietary notes</p>
+${reservePrompt(e, waiting.get(e.id) ?? 0) ? `<p class="prompt">${seatsFreed(e)} · ${waiting.get(e.id)} on your Reserve List. <a href="/admin/reserve#ev-${esc(e.id)}">Invite from the Reserve List</a></p>` : ""}
+<p class="sub foot">${e.invitations} invitations · <a href="/admin/guests?event=${esc(e.id)}&amp;status=pending">${e.pending} ${locked ? "never answered" : "not answered"}</a> · ${e.declined} declined · ${e.dietary} with dietary notes</p>
 </section>`;
   });
 
@@ -212,6 +219,68 @@ ${over ? `<p class="warn">${e.allocated} Seats allocated, over the capacity of $
     .join("");
 
   return shell(s, "Overview", `${rollups}<div class="grid">${cards.join("") || "<p>No events yet. Import a wedding config to add some.</p>"}</div>`);
+}
+
+function seatsFreed(e: EventStats): string {
+  const free = freeSeats(e);
+  return free === null ? `${e.released_at_lock} Seats released at the lock` : `${free} Seat${free === 1 ? "" : "s"} free`;
+}
+
+// ---------------------------------------------------------------------------
+// Reserve List
+// ---------------------------------------------------------------------------
+
+const seatWords = (a: number, c: number) =>
+  [a ? `${a} adult${a === 1 ? "" : "s"}` : "", c ? `${c} child${c === 1 ? "" : "ren"}` : ""].filter(Boolean).join(", ") || "no Seats";
+
+export function reservePage(
+  s: Shell,
+  o: { stats: EventStats[]; entries: ReserveEntry[]; contacts: Array<{ id: string; name: string; invitedTo: string[] }>; now: number; error?: string },
+  flash?: string,
+): string {
+  const cards = o.stats.map((e) => {
+    const mine = o.entries.filter((r) => r.event_id === e.id);
+    const free = freeSeats(e);
+    const locked = e.locked_at !== null || o.now >= e.headcount_lock_at;
+    const facts = [
+      free === null ? "no capacity set" : `${free} of ${e.capacity} Seats free`,
+      e.released_at_lock ? `${e.released_at_lock} released at the lock` : "",
+      locked ? "replies closed: invitations from here get their own reply window" : `replies close ${fmt(e.headcount_lock_at, s.wedding.timezone)}`,
+    ].filter(Boolean);
+    const rows = mine
+      .map((r, i) => {
+        const deadline = replyByFor(e, o.now, 3);
+        const needs = r.adults + r.children;
+        const invite = !deadline
+          ? `<span class="muted">Too late to invite</span>`
+          : `<form method="post" action="/admin/reserve/${esc(r.id)}/invite" class="inline-form">${
+              deadline.replyBy === null
+                ? ""
+                : `<select name="days" aria-label="Reply within">${REPLY_WINDOWS.map((d) => `<option value="${d}"${d === 3 ? " selected" : ""}>Reply within ${d} days</option>`).join("")}</select>`
+            }<button type="submit" class="inline-btn">Invite</button></form>`;
+        return `<tr><td>${i + 1}</td><td><a href="/admin/guests/${esc(r.contact_id)}">${esc(r.display_name)}</a>${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ""}</td>
+<td>${seatWords(r.adults, r.children)}${free !== null && needs > free ? ` <span class="chip warn-chip">only ${free} free</span>` : ""}</td>
+<td class="actions-cell">${invite}<form method="post" action="/admin/reserve/${esc(r.id)}/remove" class="inline-form"><button type="submit" class="linkish">Remove</button></form></td></tr>`;
+      })
+      .join("");
+    return `<section class="card" id="ev-${esc(e.id)}"><h2>${esc(eventName(e.name_i18n, s.wedding))}</h2>
+<p class="sub">${esc(facts.join(" · "))}</p>
+${mine.length ? `<div class="scroll"><table><thead><tr><th>#</th><th>Guest</th><th>Seats</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="muted">No one on this Reserve List.</p>`}
+</section>`;
+  });
+  const opt = (v: string, label: string) => `<option value="${esc(v)}">${esc(label)}</option>`;
+  const add = `<section class="card"><h2>Add to a Reserve List</h2>
+<p class="sub">People you'd invite if Seats free up. Guests never see this list. New person? <a href="/admin/guests/new">Add them as a guest</a> and tick "Put them on the Reserve List".</p>
+${o.error ? `<p class="note err" role="alert">${esc(o.error)}</p>` : ""}
+<form method="post" action="/admin/reserve/add" class="stack-form">
+<div class="row"><label>Guest<select name="contact" required>${opt("", "Choose a guest")}${o.contacts.map((c) => opt(c.id, c.name)).join("")}</select></label>
+<label>Event<select name="event" required>${o.stats.map((e) => opt(e.id, eventName(e.name_i18n, s.wedding))).join("")}</select></label></div>
+<div class="row"><label>Adults<input type="number" name="adults" min="0" max="${RESERVE_MAX_SEATS}" value="1" inputmode="numeric"></label>
+<label>Children<input type="number" name="children" min="0" max="${RESERVE_MAX_SEATS}" value="0" inputmode="numeric"></label>
+<label>Order <span class="muted">lower is invited first</span><input type="number" name="priority" min="0" max="999" value="0" inputmode="numeric"></label></div>
+<label>Note <span class="muted">optional, only you see it</span><input type="text" name="note" maxlength="200"></label>
+<button type="submit">Add to Reserve List</button></form></section>`;
+  return shell(s, "Reserve list", `${cards.join("")}${add}`, flash);
 }
 
 // ---------------------------------------------------------------------------
@@ -375,6 +444,7 @@ export function newGuestPage(
 <form class="stack-form" method="post" action="/admin/guests/new">${contactFields(o, o.values)}
 <div class="scroll"><table class="seats-table"><thead><tr><th>Event</th><th>Adults</th><th>Children</th></tr></thead>
 <tbody>${seatRows(o.events, s.wedding, (id) => ({ adults: o.values[`a.${id}`] ?? "0", children: o.values[`c.${id}`] ?? "0" }))}</tbody></table></div>
+<label class="check"><input type="checkbox" name="reserve" value="1"${o.values.reserve ? " checked" : ""}> Put them on the Reserve List with these Seats instead of inviting them now</label>
 <button type="submit">Add guest</button></form></section>`,
   );
 }
