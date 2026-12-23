@@ -14,6 +14,7 @@ import {
   hostGroups,
   previewData,
   rotateToken,
+  printRows,
   saveDesign,
   setDesignImage,
   updateContact,
@@ -27,6 +28,7 @@ import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage
 import { CARD_JS } from "./card-script.ts";
 import { cardSpec, designFromForm, parseDesign, type Design } from "./design.ts";
 import { MEDIA_MAX_BYTES, mediaKey, sniffImage } from "./media.ts";
+import { printPage, type PrintEvent, type PrintGuest } from "./print.ts";
 import type { I18nMap } from "./i18n.ts";
 import { personalPage } from "./views.ts";
 import { savePlan } from "./db.ts";
@@ -97,6 +99,7 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
     if (path === "/admin") return htmlResponse(overviewPage(ctx.shell("overview"), await eventStats(ctx.db, wedding.id), now()));
     if (path === "/admin/guests") return guestList(ctx, url);
     if (path === "/admin/guests/new") return newGuestForm(ctx, {});
+    if (path === "/admin/print") return printInvitations(ctx, url);
     if (path === "/admin/caterer.csv") return caterer(ctx);
     if (path === "/admin/design") return designGet(ctx, url);
     if (path === "/admin/design/preview") return designPreview(ctx, request, url);
@@ -139,6 +142,47 @@ const FLASH: Record<string, string> = {
 };
 const flashText = (key: string | null) => (key ? FLASH[key] : undefined);
 
+function guestFilter(url: URL) {
+  return {
+    event: url.searchParams.get("event") || undefined,
+    group: url.searchParams.get("group") || undefined,
+    status: url.searchParams.get("status") || undefined,
+    q: url.searchParams.get("q") || undefined,
+  };
+}
+
+/** Printed Invitations for the guests the guest list's filters pick (or one Contact with ?contact=). */
+async function printInvitations(ctx: Ctx, url: URL): Promise<Response> {
+  const [all, rows, row] = await Promise.all([listGuests(ctx.db, ctx.wedding.id), printRows(ctx.db, ctx.wedding.id), weddingDesign(ctx.db, ctx.wedding.id)]);
+  const one = url.searchParams.get("contact");
+  const picked = one ? all.filter((g) => g.id === one) : filterGuests(all, guestFilter(url));
+  const byContact = new Map<string, { token: string; events: PrintEvent[] }>();
+  for (const r of rows) {
+    const c = byContact.get(r.contact_id) ?? { token: r.personal_token, events: [] };
+    c.events.push(r);
+    byContact.set(r.contact_id, c);
+  }
+  const base = (ctx.env.GUEST_BASE_URL ?? "").replace(/\/$/, "");
+  const guests: PrintGuest[] = picked.flatMap((g) => {
+    const c = byContact.get(g.id);
+    return c ? [{ name: g.name, lang: g.lang, link: `${base}/i/${c.token}`, events: c.events }] : [];
+  });
+  const back = new URL(url);
+  back.pathname = "/admin/guests";
+  back.searchParams.delete("contact");
+  return htmlResponse(
+    printPage({
+      design: parseDesign(row?.design),
+      defaultLang: ctx.wedding.default_lang,
+      languages: languagesOf(ctx.wedding),
+      timezone: ctx.wedding.timezone,
+      greetingName: (lang) => t(lang, "greeting", { name: "" }).replace(/[,،]\s*$/, ""),
+      guests,
+      backHref: `${back.pathname}${back.search}`,
+    }),
+  );
+}
+
 async function guestList(ctx: Ctx, url: URL): Promise<Response> {
   const [all, evs, groups, extras] = await Promise.all([
     listGuests(ctx.db, ctx.wedding.id),
@@ -146,12 +190,7 @@ async function guestList(ctx: Ctx, url: URL): Promise<Response> {
     hostGroups(ctx.db, ctx.wedding.id),
     weddingExtras(ctx.db, ctx.wedding.id),
   ]);
-  const f = {
-    event: url.searchParams.get("event") || undefined,
-    group: url.searchParams.get("group") || undefined,
-    status: url.searchParams.get("status") || undefined,
-    q: url.searchParams.get("q") || undefined,
-  };
+  const f = guestFilter(url);
   const tokens = await ctx.db
     .prepare("SELECT id, personal_token FROM contact WHERE wedding_id = ?")
     .bind(ctx.wedding.id)

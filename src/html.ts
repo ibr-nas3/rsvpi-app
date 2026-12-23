@@ -8,7 +8,7 @@ export const multiline = (s: string) => esc(s).replace(/\n/g, "<br>");
 
 // Fonts are self-hosted (public/fonts, SIL OFL): a third-party font CDN would leak guests' IP addresses (GDPR).
 const ARABIC = "U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FEFC";
-const FONTS = `
+export const FONTS = `
 @font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/cormorant-garamond-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Cormorant Garamond";font-style:italic;font-weight:500;font-display:swap;src:url(/fonts/cormorant-garamond-latin-500-italic.woff2) format("woff2")}
@@ -23,7 +23,7 @@ const FONTS = `
 `;
 
 /** A thin gold rule with a diamond in the middle: the invitation's one ornament. */
-const ORNAMENT = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='14'%3E%3Cg fill='none' stroke='%23b8955a'%3E%3Cpath d='M0 7h54M78 7h54'/%3E%3Cpath d='M66 1.5l5.5 5.5-5.5 5.5-5.5-5.5z'/%3E%3C/g%3E%3Ccircle cx='66' cy='7' r='1.6' fill='%23b8955a'/%3E%3C/svg%3E")`;
+export const ORNAMENT = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='14'%3E%3Cg fill='none' stroke='%23b8955a'%3E%3Cpath d='M0 7h54M78 7h54'/%3E%3Cpath d='M66 1.5l5.5 5.5-5.5 5.5-5.5-5.5z'/%3E%3C/g%3E%3Ccircle cx='66' cy='7' r='1.6' fill='%23b8955a'/%3E%3C/svg%3E")`;
 
 // Design tokens (shared with the admin) and the guest-facing styles: an ivory invitation card,
 // ink and champagne gold, a classic serif. Always light: color-scheme pins every light-dark() to its light value.

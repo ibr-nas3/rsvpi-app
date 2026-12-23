@@ -203,7 +203,8 @@ export function guestsPage(
 <label>Event<select name="event">${opt("", "All events", f.event)}${events.map((e) => opt(e.id, eventName(e.name_i18n, s.wedding), f.event)).join("")}</select></label>
 <label>Side<select name="group">${opt("", "Both sides", f.group)}${groups.map((g) => opt(g.name, g.name, f.group)).join("")}</select></label>
 <label>Reply<select name="status">${opt("", "Any reply", f.status)}${STATUS_FILTERS.map((st) => opt(st, STATUS_LABEL[st], f.status)).join("")}</select></label>
-<button type="submit">Filter</button></form>`;
+<button type="submit">Filter</button>
+<button type="submit" formaction="/admin/print" formtarget="_blank" class="secondary">Print invitations</button></form>`;
 
   const head = `<tr><th>Guest</th>${events.map((e) => `<th>${esc(eventName(e.name_i18n, s.wedding))}</th>`).join("")}<th>Send</th></tr>`;
   const rows = shown

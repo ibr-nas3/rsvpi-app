@@ -392,3 +392,27 @@ export async function setDesignImage(
   await db.prepare("UPDATE wedding SET design = ? WHERE id = ?").bind(JSON.stringify({ ...design, [slot]: image }), weddingId).run();
   return previous;
 }
+
+/** Every Contact's Personal Link token and invited Events, for Printed Invitations. */
+export async function printRows(db: D1Database, weddingId: string) {
+  const { results } = await db
+    .prepare(
+      `SELECT c.id AS contact_id, c.personal_token, e.name_i18n, e.starts_at, e.headcount_lock_at, e.venue_name, e.venue_address
+         FROM contact c
+         JOIN invitation i ON i.contact_id = c.id
+         JOIN event e ON e.id = i.event_id
+        WHERE c.wedding_id = ?
+        ORDER BY e.starts_at, e.sort_order`,
+    )
+    .bind(weddingId)
+    .all<{
+      contact_id: string;
+      personal_token: string;
+      name_i18n: string;
+      starts_at: number;
+      headcount_lock_at: number;
+      venue_name: string | null;
+      venue_address: string | null;
+    }>();
+  return results;
+}
