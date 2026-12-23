@@ -20,6 +20,7 @@ import {
 } from "./design.ts";
 import { ORNAMENT, ORNAMENT_STAR, esc, layout } from "./html.ts";
 import { dir, languageName, pick, type I18nMap } from "./i18n.ts";
+import { purgeDate } from "./purge.ts";
 import { REPLY_WINDOWS, RESERVE_MAX_SEATS, freeSeats, replyByFor, reservePrompt, type ReserveEntry } from "./reserve.ts";
 import type { Errors, FormState } from "./rsvp.ts";
 import { rsvpForm } from "./views.ts";
@@ -132,6 +133,7 @@ table.numbers{table-layout:fixed;min-width:620px}table.numbers th:first-child{wi
 form.seating{margin-top:14px}form.seating label{display:flex;gap:10px;align-items:center;font-size:14px}
 a.button{display:inline-flex;align-items:center;min-height:40px;padding:8px 18px;border-radius:6px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:14px;margin-inline-end:10px}
 .measure{margin-top:12px;font-size:14px}.measure p{margin:0 0 6px}.attended label{display:flex;gap:8px;align-items:center}.attended input{width:90px;min-height:36px}
+.retention{margin:0 0 16px;font-size:14px}.retention a{color:var(--ink);font-weight:600}form.filters a.download{align-self:center;font-size:14px;color:var(--ink)}
 button.secondary{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .signin{max-width:420px;margin:0 auto;text-align:center}.signin .brand{margin-bottom:28px}.signin h1{font-size:24px;margin:0 0 8px}.signin p{color:var(--muted);margin:0}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 16px}}
@@ -143,6 +145,14 @@ const STATUS_LABEL: Record<string, string> = { pending: "Not answered", responde
 
 export function eventName(json: string, wedding: AdminWedding): string {
   return pick(json, wedding.default_lang, wedding.default_lang) ?? "Event";
+}
+
+function fmtDay(ts: number, tz: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "long", year: "numeric" }).format(new Date(ts * 1000));
+  } catch {
+    return new Date(ts * 1000).toISOString().slice(0, 10);
+  }
 }
 
 function fmt(ts: number, tz: string): string {
@@ -223,7 +233,13 @@ ${afterwards(e, now)}
     )
     .join("");
 
-  return shell(s, "Overview", `${rollups}<div class="grid">${cards.join("") || "<p>No events yet. Import a wedding config to add some.</p>"}</div>`, flash);
+  const purge = purgeDate(stats);
+  const soon = purge !== null && purge - now < 14 * 86400;
+  const retention =
+    purge === null
+      ? ""
+      : `<p class="${soon ? "warn" : "sub"} retention">Guests' details are deleted on ${esc(fmtDay(purge, s.wedding.timezone))}, 30 days after your last Event. Before then, keep what you need: <a href="/admin/guests.csv">guest list (CSV)</a> · <a href="/admin/caterer.csv">caterer (CSV)</a>.</p>`;
+  return shell(s, "Overview", `${retention}${rollups}<div class="grid">${cards.join("") || "<p>No events yet. Import a wedding config to add some.</p>"}</div>`, flash);
 }
 
 const percent = (x: number) => `${Math.round(x * 100)}%`;
@@ -367,7 +383,8 @@ export function guestsPage(
 <label>Side<select name="group">${opt("", "Both sides", f.group)}${groups.map((g) => opt(g.name, g.name, f.group)).join("")}</select></label>
 <label>Reply<select name="status">${opt("", "Any reply", f.status)}${STATUS_FILTERS.map((st) => opt(st, STATUS_LABEL[st], f.status)).join("")}</select></label>
 <button type="submit">Filter</button>
-<button type="submit" formaction="/admin/print" formtarget="_blank" class="secondary">Print invitations</button></form>`;
+<button type="submit" formaction="/admin/print" formtarget="_blank" class="secondary">Print invitations</button>
+<a href="/admin/guests.csv" class="download">Download guest list (CSV)</a></form>`;
 
   const head = `<tr><th>Guest</th>${events.map((e) => `<th>${esc(eventName(e.name_i18n, s.wedding))}</th>`).join("")}<th>Send</th></tr>`;
   const rows = shown

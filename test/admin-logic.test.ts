@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { catererCsv, cateringPlan, filterGuests, outcome, seatChange, seatCount, type CatererSeat, type Guest } from "../src/admin-logic.ts";
+import { catererCsv, cateringPlan, filterGuests, guestsCsv, outcome, seatChange, seatCount, type CatererSeat, type Guest } from "../src/admin-logic.ts";
 import type { SeatRow } from "../src/rsvp.ts";
 
 const seat = (id: string, kind: "adult" | "child", status: SeatRow["status"] = "unanswered", reason: SeatRow["released_reason"] = null): SeatRow => ({
@@ -150,5 +150,17 @@ describe("outcome", () => {
     assert.deepEqual(outcome({ offered: 200, released_at_lock: 30, confirmed: 150, attended: null }), { releasedShare: 0.15, noShows: null, noShowShare: null, extra: null });
     assert.deepEqual(outcome({ offered: 200, released_at_lock: 30, confirmed: 150, attended: 138 }), { releasedShare: 0.15, noShows: 12, noShowShare: 0.08, extra: 0 });
     assert.deepEqual(outcome({ offered: 0, released_at_lock: 0, confirmed: 0, attended: 4 }), { releasedShare: null, noShows: 0, noShowShare: null, extra: 4 });
+  });
+});
+
+describe("guestsCsv", () => {
+  it("gives each guest a row with their reply per Event, and defuses formulas", () => {
+    const g: Guest = {
+      id: "c", name: "=Abu Sami", phone: "+962795550101", lang: "ar", notes: null,
+      invitations: [{ invitationId: "i", eventId: "men", status: "responded", needsReconfirm: false, hostGroup: "Groom's side", allocated: 3, confirmed: 2 }],
+    };
+    const lines = guestsCsv([g], [{ id: "men", name: "Men's walimah" }, { id: "nikah", name: "Nikah" }]).trim().split("\r\n");
+    assert.equal(lines[0], "Name,Phone,Language,Side,Notes,Men's walimah: reply,Men's walimah: confirmed,Men's walimah: Seats,Nikah: reply,Nikah: confirmed,Nikah: Seats");
+    assert.equal(lines[1], "'=Abu Sami,'+962795550101,ar,Groom's side,,Replied,2,3,,,");
   });
 });

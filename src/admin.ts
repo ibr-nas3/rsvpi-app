@@ -25,7 +25,7 @@ import {
   occasions as listOccasions,
   setChildrenSeating,
 } from "./admin-db.ts";
-import { catererCsv, cateringPlan, filterGuests, seatChange, seatCount, type Guest } from "./admin-logic.ts";
+import { catererCsv, cateringPlan, filterGuests, guestsCsv, seatChange, seatCount, type Guest } from "./admin-logic.ts";
 import { designPage, eventName, guestPage, guestsPage, messagePage, newGuestPage, overviewPage, type GuestPageOpts, type Shell, reservePage, catererPage } from "./admin-views.ts";
 import { CARD_JS } from "./card-script.ts";
 import { applyTemplate, cardSpec, designFromForm, isTemplate, parseDesign, TEMPLATES, type Design } from "./design.ts";
@@ -107,6 +107,7 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
     if (path === "/admin/guests/new") return newGuestForm(ctx, {});
     if (path === "/admin/print") return printInvitations(ctx, url);
     if (path === "/admin/caterer.csv") return caterer(ctx, "csv");
+    if (path === "/admin/guests.csv") return guestsExport(ctx);
     if (path === "/admin/caterer") return caterer(ctx, "page", flashText(url.searchParams.get("saved")));
     if (path === "/admin/design") return designGet(ctx, url);
     if (path === "/admin/design/preview") return designPreview(ctx, request, url);
@@ -370,6 +371,19 @@ async function createGuestPost(ctx: Ctx, form: FormData): Promise<Response> {
 // ---------------------------------------------------------------------------
 // Overview and Reserve List
 // ---------------------------------------------------------------------------
+
+/** Every guest with their replies, for the hosts to keep before the 30-day purge. Contains phone numbers. */
+async function guestsExport(ctx: Ctx): Promise<Response> {
+  const [all, evs] = await Promise.all([listGuests(ctx.db, ctx.wedding.id), listEvents(ctx.db, ctx.wedding.id)]);
+  const csv = guestsCsv(all, evs.map((e) => ({ id: e.id, name: eventName(e.name_i18n, ctx.wedding) })));
+  return new Response(csv, {
+    headers: {
+      ...HEADERS,
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": `attachment; filename="guests-${new Date().toISOString().slice(0, 10)}.csv"`,
+    },
+  });
+}
 
 async function seatingPost(ctx: Ctx, form: FormData): Promise<Response> {
   const v = String(form.get("children") ?? "own");

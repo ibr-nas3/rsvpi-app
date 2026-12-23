@@ -236,3 +236,23 @@ export function outcome(e: { offered: number; released_at_lock: number; confirme
     extra: Math.max(0, e.attended - e.confirmed),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Guest list export (for the hosts to keep before the 30-day purge)
+// ---------------------------------------------------------------------------
+
+const REPLY: Record<GuestInvitation["status"], string> = { pending: "Not answered", responded: "Replied", declined: "Declined" };
+
+/** One row per Contact: their details and, per Event, their reply and Confirmed / allocated Seats. */
+export function guestsCsv(guests: Guest[], events: Array<{ id: string; name: string }>): string {
+  const lines = [["Name", "Phone", "Language", "Side", "Notes", ...events.flatMap((e) => [`${e.name}: reply`, `${e.name}: confirmed`, `${e.name}: Seats`])].map(cell).join(",")];
+  for (const g of guests) {
+    const side = [...new Set(g.invitations.map((i) => i.hostGroup).filter(Boolean))].join("; ");
+    const perEvent = events.flatMap((e) => {
+      const i = g.invitations.find((x) => x.eventId === e.id);
+      return i ? [REPLY[i.status], i.confirmed, i.allocated] : ["", "", ""];
+    });
+    lines.push([g.name, g.phone ?? "", g.lang, side, g.notes ?? "", ...perEvent].map(cell).join(","));
+  }
+  return lines.join("\r\n") + "\r\n";
+}

@@ -3,6 +3,7 @@ import type { Env } from "./env.ts";
 import { homePage, htmlResponse, pageNotFound, uiLang } from "./html.ts";
 import { runHeadcountLocks } from "./lock.ts";
 import { serveMedia } from "./media.ts";
+import { purgeDue, purgeMedia } from "./purge.ts";
 import { getPersonal, postPersonal } from "./personal.ts";
 
 const PERSONAL = /^\/i\/([A-Za-z0-9_-]{20,64})\/?$/;
@@ -50,7 +51,12 @@ export default {
   },
 
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
-    const r = await runHeadcountLocks(env.DB, Math.floor(controller.scheduledTime / 1000));
+    const now = Math.floor(controller.scheduledTime / 1000);
+    const r = await runHeadcountLocks(env.DB, now);
     if (r.released || r.locked) console.log(`headcount lock: ${r.locked} Events locked, ${r.released} Seats released`);
+    for (const id of await purgeDue(env.DB, now)) {
+      const images = await purgeMedia(env.MEDIA, id);
+      console.log(`purge: wedding ${id} guest data deleted, ${images} images deleted`);
+    }
   },
 } satisfies ExportedHandler<Env>;

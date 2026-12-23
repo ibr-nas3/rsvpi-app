@@ -48,6 +48,7 @@ export type EventStats = EventRow & {
   /** Seats ever offered, Released or not (for the share the lock released). */
   offered: number;
   attended: number | null;
+  ends_at: number | null;
 };
 
 export async function events(db: D1Database, weddingId: string): Promise<EventRow[]> {
@@ -65,7 +66,7 @@ export async function events(db: D1Database, weddingId: string): Promise<EventRo
 export async function eventStats(db: D1Database, weddingId: string): Promise<EventStats[]> {
   const { results } = await db
     .prepare(
-      `SELECT e.id, e.occasion_id, e.name_i18n, e.starts_at, e.capacity, e.headcount_lock_at, e.locked_at, e.attended,
+      `SELECT e.id, e.occasion_id, e.name_i18n, e.starts_at, e.ends_at, e.capacity, e.headcount_lock_at, e.locked_at, e.attended,
               count(DISTINCT i.id) AS invitations,
               coalesce(sum(s.status = 'released' AND s.released_reason = 'headcount_lock'), 0) AS released_at_lock,
               coalesce(sum(s.status = 'released' AND s.released_reason IN ('contact', 'declined')), 0) AS released_by_guests,
