@@ -31,7 +31,7 @@ npm run typecheck
 
 ### Importing a guest list
 
-Until the admin exists, guests come in through a Wedding config (JSON) and a guest CSV. See [`seed/wedding.json`](./seed/wedding.json) and [`seed/guests.csv`](./seed/guests.csv) for the format. Guest CSV columns are `name, phone, host_group, language, notes`, plus one column per Event id holding Seats as `adults/children` (e.g. `1/3`). Leave the cell blank if that guest isn't invited to that Event.
+Until the admin exists, guests come in through a Wedding config (JSON) and a guest CSV. See [`seed/wedding.json`](./seed/wedding.json) and [`seed/guests.csv`](./seed/guests.csv) for the format. Guest CSV columns are `name, phone, host_group, language, notes`, plus one column per Event id holding Seats as `adults/children` (e.g. `1/3`). Leave the cell blank if that guest isn't invited to that Event. The config's optional `"plan"` (`free`, `wedding` or `large`) sets the Wedding's household cap; a new Wedding without one starts on `free` (50 households).
 
 ```sh
 npm run import -- --wedding my-wedding.json --guests guests.csv            # local D1

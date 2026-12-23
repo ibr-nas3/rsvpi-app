@@ -8,6 +8,7 @@ import {
   ConflictError,
   contactDetail,
   createGuest,
+  householdCount,
   eventStats,
   events as listEvents,
   guests as listGuests,
@@ -355,7 +356,7 @@ async function createGuestPost(ctx: Ctx, form: FormData): Promise<Response> {
   if (!seats.ok) return newGuestForm(ctx, { values: formValues(form), error: seats.error }, 422);
   let id: string;
   try {
-    id = await createGuest(ctx.db, ctx.wedding.id, r.value);
+    id = await createGuest(ctx.db, ctx.wedding.id, ctx.wedding.plan, r.value);
   } catch (e) {
     if (e instanceof ConflictError) return newGuestForm(ctx, { values: formValues(form), error: e.message }, 409);
     throw e;
@@ -407,10 +408,14 @@ async function attendedPost(ctx: Ctx, eventId: string, form: FormData): Promise<
 }
 
 async function overview(ctx: Ctx, flash?: string): Promise<Response> {
-  const [stats, entries] = await Promise.all([eventStats(ctx.db, ctx.wedding.id), reserveEntries(ctx.db, ctx.wedding.id)]);
+  const [stats, entries, households] = await Promise.all([
+    eventStats(ctx.db, ctx.wedding.id),
+    reserveEntries(ctx.db, ctx.wedding.id),
+    householdCount(ctx.db, ctx.wedding.id),
+  ]);
   const waiting = new Map<string, number>();
   for (const r of entries) waiting.set(r.event_id, (waiting.get(r.event_id) ?? 0) + 1);
-  return htmlResponse(overviewPage(ctx.shell("overview"), stats, now(), waiting, flash));
+  return htmlResponse(overviewPage(ctx.shell("overview"), stats, now(), waiting, flash, households));
 }
 
 async function reserveGet(ctx: Ctx, url: URL | null, error?: string, status = 200): Promise<Response> {

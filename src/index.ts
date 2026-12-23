@@ -1,10 +1,11 @@
 import { handleAdmin } from "./admin.ts";
 import type { Env } from "./env.ts";
-import { homePage, htmlResponse, pageNotFound, privacyPage, uiLang } from "./html.ts";
+import { homePage, htmlResponse, pageNotFound, pricingPage, privacyPage, uiLang } from "./html.ts";
 import { runHeadcountLocks } from "./lock.ts";
 import { serveMedia } from "./media.ts";
 import { purgeDue, purgeMedia } from "./purge.ts";
 import { getPersonal, postPersonal } from "./personal.ts";
+import { currencyFor } from "./plans.ts";
 
 const PERSONAL = /^\/i\/([A-Za-z0-9_-]{20,64})\/?$/;
 
@@ -48,6 +49,10 @@ export default {
     const lang = uiLang(url, request.headers.get("accept-language"));
     if (url.pathname === "/") return readOnly ? htmlResponse(homePage(lang)) : methodNotAllowed("GET, HEAD");
     if (url.pathname === "/privacy") return readOnly ? htmlResponse(privacyPage(lang)) : methodNotAllowed("GET, HEAD");
+    if (url.pathname === "/pricing") {
+      if (!readOnly) return methodNotAllowed("GET, HEAD");
+      return htmlResponse(pricingPage(lang, currencyFor(url, request.headers.get("accept-language"), lang)));
+    }
     return htmlResponse(pageNotFound(lang, url.pathname), 404);
   },
 

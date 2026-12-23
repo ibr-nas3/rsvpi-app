@@ -73,6 +73,21 @@ const en = {
   pLink: "Your link works like a key: anyone who has it can see and change your reply. Please don't forward it.",
   pAskH: "Questions, or deletion sooner",
   pAsk: "Ask the hosts who invited you. They can change or delete your details at any time.",
+  pricingTitle: "Pricing",
+  pricingIntro: "One payment per wedding. Every event and every feature included. No subscription.",
+  planSmall: "Small",
+  planWedding: "Wedding",
+  planLarge: "Large wedding",
+  planHouseholds: "Up to {n} households",
+  planFree: "Free",
+  planOnce: "paid once for the whole wedding",
+  pricingHouseholds: "You pay by household, not by guest. A family of six counts once, and seats released at the reply deadline cost nothing.",
+  pricingIncluded: "Every plan includes all your events (nikah, both walimah halls, mehndi), guest pages in six languages, invitation designs, printed invitations with QR codes, the reserve list and the caterer's export.",
+  pricingPrivacy: "Your guests see no ads and are never tracked. Their details are never sold, and are deleted 30 days after your last event.",
+  pricingRefund: "Full refund until you send your first invitation.",
+  pricingTax: "Prices include VAT in the UK and the EU. Elsewhere, any sales tax is added at checkout.",
+  pricingSoon: "Sign-ups aren't open yet. RSVP-I is in use for its first wedding.",
+  pricingCurrency: "Currency",
 };
 
 type Key = keyof typeof en;
@@ -144,6 +159,21 @@ const ar: Record<Key, string> = {
   pLink: "رابطكم مثل المفتاح: من يملكه يستطيع رؤية ردّكم وتغييره. نرجو عدم إعادة إرساله.",
   pAskH: "أسئلة، أو الحذف قبل ذلك",
   pAsk: "تواصلوا مع أصحاب الدعوة. يمكنهم تعديل بياناتكم أو حذفها في أي وقت.",
+  pricingTitle: "الأسعار",
+  pricingIntro: "دفعة واحدة لكل زفاف، تشمل كل المناسبات وكل الميزات، بلا اشتراك.",
+  planSmall: "صغير",
+  planWedding: "زفاف",
+  planLarge: "زفاف كبير",
+  planHouseholds: "حتى {n} أسرة",
+  planFree: "مجاني",
+  planOnce: "تُدفع مرة واحدة للزفاف كله",
+  pricingHouseholds: "تدفعون حسب عدد الأسر لا عدد الضيوف. الأسرة المكوّنة من ستة أفراد تُحسب مرة واحدة، والمقاعد التي تُحرَّر عند انتهاء موعد الرد لا تكلّف شيئًا.",
+  pricingIncluded: "كل باقة تشمل جميع مناسباتكم (عقد القران، وقاعتَي الوليمة، والحناء)، وصفحات الضيوف بست لغات، وتصاميم الدعوة، والدعوات المطبوعة برمز QR، وقائمة الاحتياط، وملف متعهّد الطعام.",
+  pricingPrivacy: "لا يرى ضيوفكم أي إعلانات ولا يُتتبَّعون. لا تُباع بياناتهم أبدًا، وتُحذف بعد 30 يومًا من آخر مناسبة.",
+  pricingRefund: "استرداد كامل للمبلغ حتى ترسلوا أول دعوة.",
+  pricingTax: "تشمل الأسعار ضريبة القيمة المضافة في المملكة المتحدة والاتحاد الأوروبي. وفي غيرها، تُضاف ضريبة المبيعات عند الدفع إن وُجدت.",
+  pricingSoon: "التسجيل غير متاح بعد. يُستخدم RSVP-I الآن لأول زفاف.",
+  pricingCurrency: "العملة",
 };
 
 const dictionaries: Record<string, Record<Key, string>> = { en, ar, ur, ms, tr, fr };

@@ -257,6 +257,20 @@ Indonesian invitation wording conventionally opens with Bismillah and often quot
 
 **Luma.** Sources: <https://luma.com/pricing>, <https://help.luma.com/p/group-registration> *(group registration via search extract)*. Free: unlimited guests, check-in, CSV, blasts by email/SMS/push/**WhatsApp** (500 sends/week). Plus $59/mo annual. Group registration up to 100 tickets per guest with no per-guest limit. Built for community and professional events, not weddings.
 
+### 3.7 UK one-off invitation sites (added for pricing)
+
+Read on each product's own page on 2026-12-23, for [pricing.md](../pricing.md). None of these pages says whether VAT is included, except RSVP Websites ("no VAT is added").
+
+- **NoorWeds** (UK, Muslim weddings). <https://noorweds.com/>. "From £49.99 · paid once · unlimited guests": Signature Invitation £49.99 for one event; Celebration Suite £100 for mehndi, nikah and walima, each with its own invitation; bespoke from £150. No free tier; full refund if you never share the invitation.
+- **Invites by Najm** (UK, Muslim weddings on WhatsApp). <https://invitesbynajm.co.uk/>. Whole wedding £49 (£24.50 until 31 January as a launch offer), covering every event and family; "made for you" £99. A free card with no replies. Each family's link replies only for the seats it was given.
+- **Kindly Reply** (UK). <https://kindlyreply.co.uk/>. Paid when you send, once: £39 up to 150 guests; £79 unlimited guests with a caterer report; £129 with a photo gallery. Guest data deleted 12 months after the wedding.
+- **Invitea** (UK). <https://invitea.co/>. Invitation and RSVP free with unlimited guests; Premium £19.99 per wedding (photos, music, separate evening invitations); bespoke £99.99.
+- **RSVP Websites** (UK). <https://rsvpwebsites.com/pricing>. £40 launch price (usually £59), any number of guests, live for a year; also priced in USD, EUR, AUD and CAD. Paid through Stripe.
+- **You Got An Invite** (UK), from its own blog post <https://yougotaninvite.com/blog/digital-wedding-invitation-cost-uk>, not its pricing page: free up to 50 guests per event; £35 up to 150; £53 up to 250; £75 unlimited with several events.
+- **Our Invite** (UK). <https://www.ourinvite.co.uk/>. Free in beta; "planned launch price: £9.99 one-off", unlimited guests.
+
+The two Muslim-specific UK products charge £49 or more for a whole nikah-and-walimah wedding. Western UK tools are cheaper per event (£0–40) but price by guests per event and don't model several halls.
+
 ---
 
 ## 4. Gaps for Muslim and Arab weddings

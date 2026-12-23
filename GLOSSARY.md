@@ -8,6 +8,10 @@ Invitations, replies and door admission for a couple's wedding events (e.g. nika
 One couple's whole celebration, which owns its Contacts, Events and everything about them. Nothing is shared between Weddings.
 _Avoid_: Account, Tenant, Project, Celebration
 
+**Plan**:
+What a Wedding has paid for, once: a cap on how many Contacts (households) it can hold. Every Plan includes every Event and feature, and the cap never limits Seats, guests or replies.
+_Avoid_: Subscription, Tier, Package, Licence
+
 **Contact**:
 A real person the hosts know, held once per Wedding no matter how many Invitations they receive. Carries phone number and host notes.
 _Avoid_: Person, Guest, Invitee

@@ -44,7 +44,7 @@ Reconfirmed 2026-12-23: v1 serves our own Wedding only. Other couples setting up
 - **Login anyone can sign up for** (email link or passkey). This replaces Cloudflare Access, which is a fixed list of up to 50 people.
 - **Setup screens** for a Wedding, its Occasions and Events (today a JSON file and the import command), and guest-list CSV upload in the browser.
 - **Legal and abuse:** data-processing terms for couples, since we'd hold other couples' guest data, and protection against signups that spam people over WhatsApp. Guests already have a privacy page (`/privacy`) in every guest language.
-- **Payments,** if we charge: proposal in [pricing.md](pricing.md) (one-off per Wedding, priced by households, GBP/EUR/USD).
+- **Checkout:** prices are decided and the Plan cap is built ([pricing.md](pricing.md): free up to 50 households, then £29 and £49, one-off per Wedding). What's left is a Paddle seller account and a webhook that sets the Plan after payment.
 
 ## Access
 
@@ -54,6 +54,7 @@ Reconfirmed 2026-12-23: v1 serves our own Wedding only. Other couples setting up
 | `/s/<token>` (Share Link) | The other family, read-only for one Host Group | Secret revocable link |
 | `/door/<token>` (Door Link) | Door staff, for one Event | Secret revocable link, valid on that Event's day only |
 | `/i/<token>` (Personal Link) | Guests | Secret link per Contact |
+| `/pricing`, `/privacy` | Anyone | Public, `noindex`; they show no Wedding's data |
 
 Until there's a custom domain, guests use `rsvpi.rsvpi-app.workers.dev` and the admin uses its own Worker at `rsvpi-admin.rsvpi-app.workers.dev`, with Access on that whole hostname (Access protects whole `workers.dev` hostnames, not paths). With a domain, the admin Worker moves to `<domain>/admin*`. Access is a v1-only choice: it doesn't support public signup, so login gets rebuilt when other couples are onboarded.
 
