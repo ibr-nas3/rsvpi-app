@@ -358,7 +358,8 @@ export async function previewData(db: D1Database, weddingId: string, guestName: 
   const [wedding, evs] = await db.batch([
     db
       .prepare(
-        `SELECT id, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, design
+        `SELECT id, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, design,
+                (SELECT max(coalesce(e.ends_at, e.starts_at)) FROM event e WHERE e.wedding_id = wedding.id) AS last_event_end
            FROM wedding WHERE id = ? AND purged_at IS NULL`,
       )
       .bind(weddingId),

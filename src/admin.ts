@@ -39,7 +39,7 @@ import type { Env } from "./env.ts";
 import { HEADERS, htmlResponse } from "./html.ts";
 import { normalizePhone } from "./phone.ts";
 import { formStateFromDb, formStateFromSubmission, plan } from "./rsvp.ts";
-import { DESIGN_PAGE_CSP, uiLang } from "./html.ts";
+import { DESIGN_PAGE_CSP, UI_LANGS, uiLang } from "./html.ts";
 import { dir, t } from "./i18n.ts";
 import { inviteText, whatsappLink } from "./whatsapp.ts";
 
@@ -133,6 +133,7 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
     if (path === "/admin/design/image/remove") return imageRemove(ctx);
     if (path === "/admin/design/card") return cardPost(ctx, request);
     if (path === "/admin/design/template") return templatePost(ctx, await request.formData());
+    if (path === "/admin/design/languages") return languagesPost(ctx, await request.formData());
     if (path === "/admin/design/card/remove") return cardRemove(ctx);
     if (guest?.[2] === "contact") return contactPost(ctx, guest[1], await request.formData());
     if (guest?.[2] === "seats") return seatsPost(ctx, guest[1], await request.formData());
@@ -161,6 +162,7 @@ const FLASH: Record<string, string> = {
   image: "Image saved. Guests see it now.",
   "image-removed": "Image removed.",
   card: "Invite card saved. New link previews show it.",
+  languages: "Languages saved. Guests can switch between them now.",
   template: "Template applied. Guests see it now. If your invite card is the link preview, press Update link preview below.",
   "card-removed": "Link previews no longer show the invite card.",
 };
@@ -539,6 +541,16 @@ async function cardPost(ctx: Ctx, request: Request): Promise<Response> {
   const previous = await setDesignImage(ctx.db, ctx.wedding.id, { key, type: "image/png" }, "card");
   if (previous) await bucket.delete(previous.key);
   return redirect("/admin/design?saved=card");
+}
+
+/** Which languages guests can switch between, and the main one. */
+async function languagesPost(ctx: Ctx, form: FormData): Promise<Response> {
+  const chosen = UI_LANGS.filter((l) => form.getAll("languages").includes(l));
+  const main = String(form.get("default") ?? "");
+  if (!chosen.length) return designGet(ctx, null, { image: "Choose at least one language." }, 422);
+  if (!chosen.includes(main)) return designGet(ctx, null, { image: "The main language must be one of those ticked." }, 422);
+  await ctx.db.prepare("UPDATE wedding SET languages = ?, default_lang = ? WHERE id = ?").bind(JSON.stringify(chosen), main, ctx.wedding.id).run();
+  return redirect("/admin/design?saved=languages");
 }
 
 /** Switch to a Template's look, keeping the Wording, monogram and images. */

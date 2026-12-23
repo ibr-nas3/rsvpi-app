@@ -18,7 +18,7 @@ import {
   type CardSpec,
   type Design,
 } from "./design.ts";
-import { ORNAMENT, ORNAMENT_STAR, esc, layout } from "./html.ts";
+import { ORNAMENT, ORNAMENT_STAR, UI_LANGS, esc, layout } from "./html.ts";
 import { dir, languageName, pick, type I18nMap } from "./i18n.ts";
 import { purgeDate } from "./purge.ts";
 import { REPLY_WINDOWS, RESERVE_MAX_SEATS, freeSeats, replyByFor, reservePrompt, type ReserveEntry } from "./reserve.ts";
@@ -602,7 +602,15 @@ export function designPage(s: Shell, o: DesignPageOpts, flash?: string): string 
 <p class="sub">Start from a ready-made look, then adjust anything below. Your wording, monogram and image stay when you switch.</p>
 <div class="tpls">${tiles}</div></section>`;
 
-  const body = `${gallery}<form method="post" action="/admin/design" class="design" novalidate>
+  const langs = `<section class="card"><h2>Languages</h2>
+<p class="sub">Guests can switch between these. Each guest first sees their own language if it's here, otherwise the main language. Wording below is written per language.</p>
+<form method="post" action="/admin/design/languages" class="stack-form">
+<div class="opts">${UI_LANGS.map((l) => `<label class="opt"><span class="opt-h"><input type="checkbox" name="languages" value="${l}"${o.languages.includes(l) ? " checked" : ""}> <span lang="${l}">${esc(languageName(l))}</span>${l === "en" ? "" : ` <span class="muted">${esc(new Intl.DisplayNames(["en"], { type: "language" }).of(l) ?? l)}</span>`}</span></label>`).join("")}</div>
+<label>Main language<select name="default">${UI_LANGS.map((l) => `<option value="${l}"${l === s.wedding.default_lang ? " selected" : ""}>${esc(languageName(l))}</option>`).join("")}</select></label>
+<p class="muted">Urdu, Malay, Turkish and French were drafted by machine. Ask a native speaker to read a guest page before you send invitations.</p>
+<button type="submit" class="inline-btn secondary">Save languages</button></form></section>`;
+
+  const body = `${gallery}${langs}<form method="post" action="/admin/design" class="design" novalidate>
 <section class="card"><h2>Theme</h2>
 <p class="sub">How every guest's page looks. All combinations are tested in English and Arabic.</p>
 <h3>Colours</h3><div class="opts">${palettes}</div>

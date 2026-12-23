@@ -3,7 +3,8 @@
 import type { PersonalData } from "./db.ts";
 import { openingLine, parseDesign, themeCss, verseLines, type Design } from "./design.ts";
 import { esc, layout, multiline } from "./html.ts";
-import { languageName, pick, pickMap, t, type StringKey } from "./i18n.ts";
+import { RETENTION_DAYS } from "./purge.ts";
+import { dir, languageName, pick, pickMap, t, type StringKey } from "./i18n.ts";
 import { DIETARY_FLAGS, LIMITS, field, isOpen, orderedSeats, visibleSeats, type Errors, type FormState, type SeatRow } from "./rsvp.ts";
 
 function fmtDate(ts: number, lang: string, tz: string): string {
@@ -19,6 +20,14 @@ function fmtDate(ts: number, lang: string, tz: string): string {
     }).format(new Date(ts * 1000));
   } catch {
     return new Date(ts * 1000).toUTCString();
+  }
+}
+
+function fmtDay(ts: number, lang: string, tz: string): string {
+  try {
+    return new Intl.DateTimeFormat(lang, { timeZone: tz, day: "numeric", month: "long", year: "numeric" }).format(new Date(ts * 1000));
+  } catch {
+    return new Date(ts * 1000).toISOString().slice(0, 10);
   }
 }
 
@@ -65,11 +74,11 @@ export function personalPage(d: PersonalData, o: PageOpts): string {
 ${opening ? `<p class="opening" lang="${esc(opening.lang)}">${esc(opening.text)}</p>` : ""}
 ${design.image ? `<img class="art art-${design.imageStyle}" src="/media/${esc(design.image.key)}" alt="${design.imageStyle === "card" ? L("cardAlt") : ""}" decoding="async">` : ""}
 ${design.monogram ? `<p class="monogram">${esc(design.monogram)}</p>` : ""}
-<h1>${L("greeting", { name: d.contact.display_name })}</h1>
-${hosts ? `<p class="hosts">${multiline(hosts)}</p>` : ""}
-${greeting ? `<p>${multiline(greeting)}</p>` : ""}
+<h1>${esc(t(lang, "greeting", { name: "\u0000" })).replace("\u0000", `<bdi>${esc(d.contact.display_name)}</bdi>`)}</h1>
+${hosts ? `<p class="hosts" dir="auto">${multiline(hosts)}</p>` : ""}
+${greeting ? `<p dir="auto">${multiline(greeting)}</p>` : ""}
 <p>${L(d.invitations.length ? "intro" : "nothing")}</p>
-${verse.length ? `<blockquote class="verse">${verse.map((v) => `<p lang="${esc(v.lang)}">${esc(v.text)}</p>${v.cite ? `<cite lang="${esc(v.lang)}">${esc(v.cite)}</cite>` : ""}`).join("")}</blockquote>` : ""}
+${verse.length ? `<blockquote class="verse">${verse.map((v) => `<p lang="${esc(v.lang)}" dir="${dir(v.lang)}">${esc(v.text)}</p>${v.cite ? `<cite lang="${esc(v.lang)}" dir="${dir(v.lang)}">${esc(v.cite)}</cite>` : ""}`).join("")}</blockquote>` : ""}
 </header></div></div>`;
 
   const notes: string[] = [];
@@ -77,16 +86,20 @@ ${verse.length ? `<blockquote class="verse">${verse.map((v) => `<p lang="${esc(v
   if (Object.keys(errors).length) notes.push(`<p class="note err" role="alert">${L("fixErrors")}</p>`);
   for (const u of d.updates) {
     const msg = pick(u.message_i18n, lang, fb);
-    if (msg) notes.push(`<p class="note"><b>${L("update")}:</b> ${multiline(msg)}</p>`);
+    if (msg) notes.push(`<p class="note"><b>${L("update")}:</b> <span dir="auto">${multiline(msg)}</span></p>`);
   }
 
   const giftText = d.wedding.gift_enabled ? pick(d.wedding.gift_text_i18n, lang, fb) : null;
   const gift =
     d.wedding.gift_enabled && d.wedding.gift_url
-      ? `<section class="card gift">${giftText ? `<p>${multiline(giftText)}</p>` : ""}<a href="${esc(d.wedding.gift_url)}" rel="noopener noreferrer" target="_blank">${L("gift")}</a></section>`
+      ? `<section class="card gift">${giftText ? `<p dir="auto">${multiline(giftText)}</p>` : ""}<a href="${esc(d.wedding.gift_url)}" rel="noopener noreferrer" target="_blank">${L("gift")}</a></section>`
       : "";
 
   const form = rsvpForm(d, { lang, state, errors, now, action: `${base}${join}lang=${lang}` });
+
+  // The privacy promise, on every guest page (src/html.ts privacyPage says the rest).
+  const purge = d.wedding.last_event_end === null ? null : d.wedding.last_event_end + RETENTION_DAYS * 86400;
+  const privacy = `<footer class="privacy"><p>${L("privacyLine")}${purge === null ? "" : ` ${esc(t(lang, "privacyDeleted", { date: fmtDay(purge, lang, tz) }))}`}</p><a href="/privacy?lang=${esc(lang)}">${L("privacyLink")}</a></footer>`;
 
   // Link preview (WhatsApp, iMessage...): the Invite Card and the page title. Never the Contact's name.
   const preview =
@@ -95,7 +108,7 @@ ${verse.length ? `<blockquote class="verse">${verse.map((v) => `<p lang="${esc(v
         `<meta property="og:image" content="${esc(`${o.origin}/media/${design.card.key}`)}"><meta property="og:image:width" content="1200">` +
         `<meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">`
       : "";
-  return layout(lang, t(lang, "pageTitle"), `${header}<main>${notes.join("")}${form}${gift}</main>`, themeCss(design), `orn-${design.ornament}`, preview);
+  return layout(lang, t(lang, "pageTitle"), `${header}<main>${notes.join("")}${form}${gift}${privacy}</main>`, themeCss(design), `orn-${design.ornament}`, preview);
 }
 
 export type FormOpts = { lang: string; state: FormState; errors: Errors; now: number; action: string; host?: boolean };
@@ -185,12 +198,12 @@ ${kinds.length ? `<fieldset class="seats"><legend>${L("whoComing")}</legend><div
     }
 
     return `<section class="card" aria-labelledby="h-${esc(inv.id)}">
-<h2 id="h-${esc(inv.id)}">${esc(name)}</h2>
+<h2 id="h-${esc(inv.id)}" dir="auto">${esc(name)}</h2>
 <p class="meta"><b>${esc(fmtDate(inv.starts_at, lang, tz))}</b></p>
 ${o.host ? "" : where ? `<p class="meta">${where}${inv.maps_url ? ` · <a href="${esc(inv.maps_url)}" rel="noopener noreferrer" target="_blank">${L("maps")}</a>` : ""}</p>` : ""}
-${!o.host && details ? `<p>${multiline(details)}</p>` : ""}
-${!o.host && directions ? `<p class="meta">${multiline(directions)}</p>` : ""}
-${!o.host && children ? `<p class="meta">${multiline(children)}</p>` : ""}
+${!o.host && details ? `<p dir="auto">${multiline(details)}</p>` : ""}
+${!o.host && directions ? `<p class="meta" dir="auto">${multiline(directions)}</p>` : ""}
+${!o.host && children ? `<p class="meta" dir="auto">${multiline(children)}</p>` : ""}
 ${inv.needs_reconfirm && open ? `<p class="note err">${L("reconfirm")}</p>` : ""}
 <span class="status">${status}</span>
 ${guestOpen ? `<p class="deadline">${L("replyBy", { date: fmtDate(inv.headcount_lock_at, lang, tz) })}</p>` : o.host ? `<p class="deadline">Replies are closed for guests. You can still change this reply.</p>` : ""}

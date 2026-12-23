@@ -1,6 +1,6 @@
 // Shared HTML: escaping, the page shell and styles, response headers, and the pages that show no wedding data.
 
-import { dir, languageName, t } from "./i18n.ts";
+import { dir, languageName, t, type StringKey } from "./i18n.ts";
 
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const esc = (s: unknown): string => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
@@ -8,12 +8,19 @@ export const multiline = (s: string) => esc(s).replace(/\n/g, "<br>");
 
 // Fonts are self-hosted (public/fonts, SIL OFL): a third-party font CDN would leak guests' IP addresses (GDPR).
 const ARABIC = "U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200E,U+2010-2011,U+FB50-FDFF,U+FE70-FEFC";
+// Latin and Latin Extended (Turkish ğ ş İ, Malay and French accents) as Fontsource splits them; a browser
+// downloads a file only when the page uses a character in its range.
+const LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
+const LATIN_EXT = "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF";
+const latin = (family: string, style: string, weight: string, file: string, ext: boolean) =>
+  `@font-face{font-family:${family};font-style:${style};font-weight:${weight};font-display:swap;src:url(/fonts/${file.replace("{s}", "latin")}) format("woff2");unicode-range:${LATIN}}` +
+  (ext ? `\n@font-face{font-family:${family};font-style:${style};font-weight:${weight};font-display:swap;src:url(/fonts/${file.replace("{s}", "latin-ext")}) format("woff2");unicode-range:${LATIN_EXT}}` : "");
 export const FONTS = `
-@font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/cormorant-garamond-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2")}
-@font-face{font-family:"Cormorant Garamond";font-style:italic;font-weight:500;font-display:swap;src:url(/fonts/cormorant-garamond-latin-500-italic.woff2) format("woff2")}
-@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2")}
-@font-face{font-family:Italiana;font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/italiana-latin-400-normal.woff2) format("woff2")}
+${latin(`"Cormorant Garamond"`, "normal", "500", "cormorant-garamond-{s}-500-normal.woff2", true)}
+${latin(`"Cormorant Garamond"`, "normal", "600", "cormorant-garamond-{s}-600-normal.woff2", true)}
+${latin(`"Cormorant Garamond"`, "italic", "500", "cormorant-garamond-{s}-500-italic.woff2", true)}
+${latin("Inter", "normal", "100 900", "inter-{s}-wght-normal.woff2", true)}
+${latin("Italiana", "normal", "400", "italiana-{s}-400-normal.woff2", false)}
 @font-face{font-family:"Reem Kufi";font-weight:400;font-display:swap;src:url(/fonts/reem-kufi-arabic-400-normal.woff2) format("woff2");unicode-range:${ARABIC}}
 @font-face{font-family:"Reem Kufi";font-weight:600;font-display:swap;src:url(/fonts/reem-kufi-arabic-600-normal.woff2) format("woff2");unicode-range:${ARABIC}}
 @font-face{font-family:Amiri;font-weight:400;font-display:swap;src:url(/fonts/amiri-arabic-400-normal.woff2) format("woff2");unicode-range:${ARABIC}}
@@ -129,6 +136,9 @@ html[dir=rtl] button{letter-spacing:0;font-size:16px}
 .closed-list{margin:14px 0 0;padding-inline-start:20px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .gift{margin-top:48px}
+.privacy{margin:56px auto 8px;max-width:520px;text-align:center;font-size:13px;line-height:1.6;color:var(--muted)}.privacy p{margin:0 0 6px}.privacy a{color:var(--ink)}
+.policy{text-align:start}.policy h2{font-family:var(--serif);font-weight:var(--serif-weight);font-size:22px;margin:24px 0 6px;color:var(--ink)}.policy h2:first-child{margin-top:0}.policy p{margin:0;color:var(--ink);line-height:1.65}
+html[dir=rtl] .policy h2{font-family:var(--serif-ar);font-weight:var(--serif-ar-weight)}
 .gift::before{margin-bottom:22px}
 .gift p{margin:0 auto 22px;max-width:40ch;font:var(--serif-weight) 22px/1.4 var(--serif)}
 html[dir=rtl] .gift p{font:400 20px/1.7 var(--serif-ar)}
@@ -174,7 +184,8 @@ export const DESIGN_PAGE_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 /** Languages the app has UI strings for; the first is the fallback. */
-export const UI_LANGS = ["en", "ar"];
+/** Languages the guest pages are translated into (src/i18n.ts, src/locales). */
+export const UI_LANGS = ["en", "ar", "ur", "ms", "tr", "fr"];
 
 /** ?lang= if supported, else the first supported language in Accept-Language, else English. */
 export function uiLang(url: URL, acceptLanguage: string | null): string {
@@ -210,6 +221,20 @@ function plainPage(lang: string, path: string, title: string, lines: string[]): 
 }
 
 /** The site root. Deliberately shows nothing about any wedding (docs/v1-scope.md: no public page). */
+/** /privacy: what happens to a guest's details, in plain words. Every claim here must stay true (docs/v1-scope.md). */
+export function privacyPage(lang: string): string {
+  const L = (k: StringKey) => esc(t(lang, k));
+  const sections = (["Who", "What", "Not", "Where", "When", "Link", "Ask"] as const)
+    .map((k) => `<h2>${L(`p${k}H`)}</h2><p>${L(`p${k}`)}</p>`)
+    .join("");
+  return layout(
+    lang,
+    t(lang, "privacyTitle"),
+    `<div class="hero"><div class="wrap">${languageLinks("/privacy", lang)}<header class="masthead"><h1>${L("privacyTitle")}</h1><p class="intro">${L("privacyIntro")}</p></header>
+<main><section class="card policy">${sections}</section></main></div></div>`,
+  );
+}
+
 export function homePage(lang: string): string {
   return plainPage(lang, "/", t(lang, "welcomeTitle"), [t(lang, "welcomeBody"), t(lang, "welcomeHint")]);
 }

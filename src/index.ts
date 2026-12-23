@@ -1,6 +1,6 @@
 import { handleAdmin } from "./admin.ts";
 import type { Env } from "./env.ts";
-import { homePage, htmlResponse, pageNotFound, uiLang } from "./html.ts";
+import { homePage, htmlResponse, pageNotFound, privacyPage, uiLang } from "./html.ts";
 import { runHeadcountLocks } from "./lock.ts";
 import { serveMedia } from "./media.ts";
 import { purgeDue, purgeMedia } from "./purge.ts";
@@ -47,6 +47,7 @@ export default {
 
     const lang = uiLang(url, request.headers.get("accept-language"));
     if (url.pathname === "/") return readOnly ? htmlResponse(homePage(lang)) : methodNotAllowed("GET, HEAD");
+    if (url.pathname === "/privacy") return readOnly ? htmlResponse(privacyPage(lang)) : methodNotAllowed("GET, HEAD");
     return htmlResponse(pageNotFound(lang, url.pathname), 404);
   },
 

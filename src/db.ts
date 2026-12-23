@@ -13,6 +13,8 @@ export type WeddingRow = {
   gift_url: string | null;
   /** JSON Design (src/design.ts); null means the default Theme and no extra Wording. */
   design: string | null;
+  /** When the Wedding's last Event ends (or starts): its guests' data is deleted 30 days later (src/purge.ts). */
+  last_event_end: number | null;
 };
 
 export type ContactRow = { id: string; wedding_id: string; display_name: string; preferred_lang: string };
@@ -61,7 +63,8 @@ export async function loadForContact(db: D1Database, contact: ContactRow): Promi
   const [wedding, invitations, seats, updates] = await db.batch([
     db
       .prepare(
-        `SELECT id, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, design
+        `SELECT id, timezone, default_lang, languages, greeting_i18n, gift_enabled, gift_text_i18n, gift_url, design,
+                (SELECT max(coalesce(e.ends_at, e.starts_at)) FROM event e WHERE e.wedding_id = wedding.id) AS last_event_end
            FROM wedding WHERE id = ? AND purged_at IS NULL`,
       )
       .bind(contact.wedding_id),

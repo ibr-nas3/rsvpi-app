@@ -34,8 +34,22 @@ describe("site root", () => {
     assert.match(ar, /<html lang="ar" dir="rtl">/);
     const en = await (await get("/?lang=en", { "accept-language": "ar" })).text();
     assert.match(en, /<html lang="en" dir="ltr">/);
-    const fallback = await (await get("/", { "accept-language": "fr-FR" })).text();
+    const fr = await (await get("/", { "accept-language": "fr-FR" })).text();
+    assert.match(fr, /<html lang="fr" dir="ltr">/);
+    const ur = await (await get("/", { "accept-language": "ur-PK" })).text();
+    assert.match(ur, /<html lang="ur" dir="rtl">/);
+    const fallback = await (await get("/", { "accept-language": "de-DE" })).text();
     assert.match(fallback, /<html lang="en"/);
+  });
+
+  it("serves the privacy page in every guest language", async () => {
+    for (const [lang, dirn, title] of [["en", "ltr", "Your privacy"], ["ur", "rtl", "آپ کی رازداری"], ["tr", "ltr", "Gizliliğiniz"]]) {
+      const res = await get(`/privacy?lang=${lang}`);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.match(html, new RegExp(`<html lang="${lang}" dir="${dirn}">`));
+      assert.match(html, new RegExp(`<h1>${title}</h1>`));
+    }
   });
 
   it("only accepts GET and HEAD", async () => {
