@@ -1,0 +1,21 @@
+{
+  "name": "rsvpi-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply rsvpi --local",
+    "db:migrate:remote": "scripts/wrangler.sh d1 migrations apply rsvpi --remote",
+    "deploy": "scripts/wrangler.sh deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261217.1": true
+  }
+}
