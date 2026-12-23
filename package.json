@@ -7,10 +7,14 @@
     "db:migrate:local": "wrangler d1 migrations apply rsvpi --local",
     "db:migrate:remote": "scripts/wrangler.sh d1 migrations apply rsvpi --remote",
     "deploy": "scripts/wrangler.sh deploy",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test": "node --test test/",
+    "import": "node scripts/import-guests.ts",
+    "seed:local": "node scripts/import-guests.ts --wedding seed/wedding.json --guests seed/guests.csv"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "wrangler": "^4.177.0"
   },

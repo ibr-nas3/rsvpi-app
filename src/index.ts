@@ -1,6 +1,6 @@
-export interface Env {
-  DB: D1Database;
-}
+import { getPersonal, postPersonal, type Env } from "./personal.ts";
+
+const PERSONAL = /^\/i\/([A-Za-z0-9_-]{20,64})\/?$/;
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -13,6 +13,14 @@ export default {
       return Response.json({ ok: true, tables: results.map((r) => r.name) });
     }
 
-    return new Response("rsvpi: nothing here yet", { status: 404 });
+    const personal = PERSONAL.exec(url.pathname);
+    if (personal) {
+      const token = personal[1];
+      if (request.method === "GET" || request.method === "HEAD") return getPersonal(env, token, url);
+      if (request.method === "POST") return postPersonal(env, token, request, url);
+      return new Response("Method Not Allowed", { status: 405, headers: { allow: "GET, HEAD, POST" } });
+    }
+
+    return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
