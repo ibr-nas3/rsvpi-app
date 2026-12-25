@@ -34,7 +34,7 @@
       "vars": {
         "ROLE": "admin",
         "GUEST_BASE_URL": "https://rsvpi.rsvpi-app.workers.dev",
-        "ACCESS_TEAM_DOMAIN": "https://rsvpi-app.cloudflareaccess.com",
+        "ACCESS_TEAM_DOMAIN": "https://barrys-lab.cloudflareaccess.com",
         "ACCESS_AUD": "0db2078ead96e806a79caef7bb4e56c31b548e8d70c49c0f4742e2661239c569"
       },
       "d1_databases": [
